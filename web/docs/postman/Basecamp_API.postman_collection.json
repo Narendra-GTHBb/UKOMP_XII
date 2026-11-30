@@ -1,0 +1,352 @@
+{
+  "info": {
+    "name": "Basecamp API",
+    "description": "REST API Basecamp - Sistem Penyewaan Alat Outdoor & Adventure.\n\nDikonsumsi oleh Android App (User). Admin memakai web panel (Blade).\n\n## Cara pakai\n1. Set variable `base_url` (default `http://127.0.0.1:8765`).\n2. Jalankan **Auth > Login** (atau Register). Token tersimpan otomatis ke variable `token`.\n3. Semua request protected memakai header `Authorization: Bearer {{token}}`.\n\n## Format response\n```json\n{ \"success\": true, \"message\": \"...\", \"data\": {}, \"meta\": {} }\n```\nError:\n```json\n{ \"success\": false, \"message\": \"...\", \"errors\": {} }\n```",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8765" },
+    { "key": "token", "value": "" },
+    { "key": "equipment_id", "value": "1" },
+    { "key": "booking_id", "value": "1" },
+    { "key": "category_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('token', res.data.token);",
+                  "  console.log('Token saved');",
+                  "}",
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('success true', () => pm.expect(res.success).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Penyewa Baru\",\n    \"email\": \"penyewa@basecamp.test\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\",\n    \"phone\": \"081234567890\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/register", "host": ["{{base_url}}"], "path": ["api", "register"] },
+            "description": "Daftar akun user baru. Mengembalikan Sanctum token."
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('token', res.data.token);",
+                  "  console.log('Token saved');",
+                  "}",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"user@basecamp.test\",\n    \"password\": \"password\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/login", "host": ["{{base_url}}"], "path": ["api", "login"] },
+            "description": "Login user/admin. Token lama otomatis di-revoke. Token baru menyimpan ability sesuai role."
+          }
+        },
+        {
+          "name": "Profil Saya",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/user", "host": ["{{base_url}}"], "path": ["api", "user"] },
+            "description": "Ambil data user yang sedang login."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/logout", "host": ["{{base_url}}"], "path": ["api", "logout"] },
+            "description": "Hapus token yang sedang dipakai."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Katalog (Public)",
+      "item": [
+        {
+          "name": "List Kategori",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/categories", "host": ["{{base_url}}"], "path": ["api", "categories"] },
+            "description": "Daftar semua kategori alat."
+          }
+        },
+        {
+          "name": "Detail Kategori",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/categories/{{category_id}}", "host": ["{{base_url}}"], "path": ["api", "categories", "{{category_id}}"] }
+          }
+        },
+        {
+          "name": "List Alat",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/equipments?category_id=&search=",
+              "host": ["{{base_url}}"],
+              "path": ["api", "equipments"],
+              "query": [
+                { "key": "category_id", "value": "", "description": "Filter by kategori" },
+                { "key": "search", "value": "", "description": "Cari berdasarkan nama alat" }
+              ]
+            },
+            "description": "Daftar alat aktif. Mendukung filter kategori dan pencarian nama."
+          }
+        },
+        {
+          "name": "Detail Alat",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/equipments/{{equipment_id}}", "host": ["{{base_url}}"], "path": ["api", "equipments", "{{equipment_id}}"] }
+          }
+        },
+        {
+          "name": "Ketersediaan Alat",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/equipments/{{equipment_id}}/availability", "host": ["{{base_url}}"], "path": ["api", "equipments", "{{equipment_id}}", "availability"] },
+            "description": "Daftar rentang tanggal yang sudah dibooking (untuk disable di date picker)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking (User)",
+      "item": [
+        {
+          "name": "Buat Booking (upload KTP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) {",
+                  "  pm.collectionVariables.set('booking_id', res.data.id);",
+                  "}",
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "equipment_id", "value": "{{equipment_id}}", "type": "text" },
+                { "key": "start_date", "value": "2026-10-01", "type": "text" },
+                { "key": "end_date", "value": "2026-10-03", "type": "text" },
+                { "key": "ktp_photo", "type": "file", "src": [], "description": "jpg/jpeg/png max 2MB" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/bookings", "host": ["{{base_url}}"], "path": ["api", "bookings"] },
+            "description": "Buat booking baru. Kirim multipart/form-data. Status awal: menunggu_verifikasi. Jika tanggal bentrok -> 409."
+          }
+        },
+        {
+          "name": "Riwayat Booking Saya",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings?status=&per_page=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "bookings"],
+              "query": [
+                { "key": "status", "value": "", "description": "menunggu_verifikasi|terverifikasi|ditolak|dibayar|sedang_disewa|selesai|dibatalkan" },
+                { "key": "per_page", "value": "10" }
+              ]
+            },
+            "description": "Daftar booking milik user yang login (paginated)."
+          }
+        },
+        {
+          "name": "Detail Booking",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/bookings/{{booking_id}}", "host": ["{{base_url}}"], "path": ["api", "bookings", "{{booking_id}}"] }
+          }
+        },
+        {
+          "name": "Bayar (Snap Token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/bookings/{{booking_id}}/pay", "host": ["{{base_url}}"], "path": ["api", "bookings", "{{booking_id}}", "pay"] },
+            "description": "Ambil Snap token Midtrans. Booking harus berstatus `terverifikasi`. Mengembalikan 503 jika Midtrans belum dikonfigurasi."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhook",
+      "item": [
+        {
+          "name": "Midtrans Callback",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"order_id\": \"BC-20261001-ABCD\",\n    \"transaction_status\": \"settlement\",\n    \"fraud_status\": \"accept\",\n    \"status_code\": \"200\",\n    \"gross_amount\": \"700000.00\",\n    \"signature_key\": \"<sha512(order_id+status_code+gross_amount+server_key)>\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/payment/callback", "host": ["{{base_url}}"], "path": ["api", "payment", "callback"] },
+            "description": "Webhook Midtrans. Signature WAJIB valid -> jika salah dibalas 403."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin (butuh token admin)",
+      "item": [
+        {
+          "name": "Semua Booking",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings?status=&search=&date_from=&date_to=&per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["api", "admin", "bookings"],
+              "query": [
+                { "key": "status", "value": "" },
+                { "key": "search", "value": "", "description": "Kode booking / nama penyewa / nama alat" },
+                { "key": "date_from", "value": "" },
+                { "key": "date_to", "value": "" },
+                { "key": "per_page", "value": "15" }
+              ]
+            },
+            "description": "Semua booking dari seluruh user. Login sebagai admin untuk dapat token dengan ability `admin`."
+          }
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/admin/bookings/{{booking_id}}/approve", "host": ["{{base_url}}"], "path": ["api", "admin", "bookings", "{{booking_id}}", "approve"] }
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n    \"rejection_reason\": \"Foto KTP tidak jelas\"\n}" },
+            "url": { "raw": "{{base_url}}/api/admin/bookings/{{booking_id}}/reject", "host": ["{{base_url}}"], "path": ["api", "admin", "bookings", "{{booking_id}}", "reject"] }
+          }
+        },
+        {
+          "name": "Hand Over",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/admin/bookings/{{booking_id}}/hand-over", "host": ["{{base_url}}"], "path": ["api", "admin", "bookings", "{{booking_id}}", "hand-over"] },
+            "description": "Booking harus berstatus `dibayar`."
+          }
+        },
+        {
+          "name": "Return (Pengembalian)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"returned_at\": \"2026-10-05\",\n    \"condition\": \"rusak_ringan\",\n    \"damage_cost\": 100000,\n    \"refund_method\": \"tunai\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/admin/bookings/{{booking_id}}/return", "host": ["{{base_url}}"], "path": ["api", "admin", "bookings", "{{booking_id}}", "return"] },
+            "description": "Booking harus berstatus `sedang_disewa`. Denda telat Rp 20.000/hari. Sisa deposit = deposit - damage_cost - late_fee."
+          }
+        }
+      ]
+    }
+  ]
+}

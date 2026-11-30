@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- allowBackup=false di manifest; aturan ini adalah lapisan kedua agar
+     token Sanctum di DataStore tidak ikut dicadangkan/ditransfer. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/" />
+</full-backup-content>

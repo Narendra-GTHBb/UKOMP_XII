@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+
+<html lang="id"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"on-secondary":"#ffffff","on-background":"#001d37","on-error":"#ffffff","on-secondary-container":"#005775","on-tertiary-fixed":"#00201c","background":"#f8f9ff","primary-container":"#0076d0","on-tertiary":"#ffffff","error-container":"#ffdad6","surface-bright":"#f8f9ff","surface-container-low":"#eff4ff","surface-container-lowest":"#ffffff","error":"#ba1a1a","on-tertiary-container":"#f4fffb","surface-tint":"#0060aa","surface-container-highest":"#d2e4ff","on-primary":"#ffffff","outline-variant":"#c0c7d4","tertiary-container":"#008376","surface-container-high":"#dbe9ff","on-secondary-fixed":"#001e2b","on-primary-fixed":"#001c38","primary-fixed":"#d3e4ff","surface-dim":"#c3dcfe","on-primary-container":"#fdfcff","on-surface-variant":"#404752","tertiary-fixed-dim":"#53dbc8","inverse-primary":"#a3c9ff","secondary-fixed":"#c1e8ff","inverse-on-surface":"#eaf1ff","secondary-container":"#6fcffd","on-secondary-fixed-variant":"#004d67","on-primary-fixed-variant":"#004882","on-surface":"#001d37","surface-variant":"#d2e4ff","on-error-container":"#93000a","primary-fixed-dim":"#a3c9ff","outline":"#707784","secondary":"#006688","tertiary-fixed":"#74f8e4","on-tertiary-fixed-variant":"#005047","surface":"#f8f9ff","surface-container":"#e5eeff","inverse-surface":"#19324d","primary":"#005da6","tertiary":"#00685d","secondary-fixed-dim":"#74d1ff"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-xl":"2rem","space-sm":"0.5rem","gutter-sm":"1rem","gutter":"1.5rem","margin":"2rem","space-lg":"1.5rem","space-md":"1rem","margin-sm":"1rem","space-xs":"0.25rem"},"fontFamily":{"display-lg":["Plus Jakarta Sans"],"label-md":["Plus Jakarta Sans"],"headline-sm":["Plus Jakarta Sans"],"body-lg":["Plus Jakarta Sans"],"headline-lg":["Plus Jakarta Sans"],"headline-lg-mobile":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"label-lg":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"body-md":["Plus Jakarta Sans"],"label-sm":["Plus Jakarta Sans"]},"fontSize":{"display-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"24px","fontWeight":"400"}],"headline-lg":["28px",{"lineHeight":"36px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-lg-mobile":["22px",{"lineHeight":"30px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"600"}],"display-lg-mobile":["28px",{"lineHeight":"36px","letterSpacing":"-0.015em","fontWeight":"700"}],"body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.04em","fontWeight":"700"}]}}}};</script></head><body class="bg-background font-body-md text-on-surface antialiased min-h-screen"><aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-40 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 overflow-y-auto"><div class="h-20 px-6 flex items-center gap-3 bg-surface-container-lowest"><img alt="OpenTrip Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBvo2Kv-WIu8dSIQgTc6WNkC5-vMHSOg_7VmFpPDhKX9o___RrNG3r0Fg3UgwR5jCvIdUKVDn2Lk_yGxPw89alHn2md_cFAv0yum6Xe42vOSmw_eUDrid-6CBVUauUrVsHWb0_-FxBl71Kjd7OWy_aw4rxMoGRceDFqI0tO8ss7pu6bL29YbQ0r1lcmeuPmOaI-r3wevwtg1Nt4BLTlxunivcA6UQOvtWcshyEtQ6eZ-Tz2-SxPB0Vo"/><div><span class="font-headline-sm text-headline-sm font-bold text-inverse-surface tracking-tight block">OpenTrip</span><span class="font-label-sm text-label-sm text-outline block">Travel Management</span></div></div><div class="px-4 py-2"><span class="px-3 font-label-sm text-label-sm uppercase tracking-wider text-outline block mb-2">Menu Utama</span><nav class="flex flex-col gap-1" data-active-classes="bg-surface-container-low text-primary font-label-lg rounded-lg"><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="dashboard" href="#"><span class="material-symbols-outlined text-outline">grid_view</span><span>Dashboard</span></a><div class="flex flex-col gap-1"><a class="flex items-center justify-between px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="manajemen-open-trip" href="#"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-outline">luggage</span><span>Manajemen Open Trip</span></div><span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">24</span></a><div class="pl-11 pr-2 flex flex-col gap-1"><a aria-current="page" class="py-1.5 px-2 transition-colors bg-surface-container-low text-primary font-label-lg rounded-lg" data-path="semua-paket-trip" href="#">Semua Paket Trip</a><a class="py-1.5 px-2 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="kategori-destinasi" href="#">Kategori Destinasi</a><a class="py-1.5 px-2 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="jadwal-keberangkatan" href="#">Jadwal Keberangkatan</a></div></div><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="manajemen-peserta" href="#"><span class="material-symbols-outlined text-outline">group</span><span>Manajemen Peserta</span></a><a class="flex items-center justify-between px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="pemesanan" href="#"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-outline">receipt_long</span><span>Pemesanan</span></div><span class="w-2 h-2 rounded-full bg-tertiary"></span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="pembayaran" href="#"><span class="material-symbols-outlined text-outline">account_balance_wallet</span><span>Pembayaran</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="destinasi-wisata" href="#"><span class="material-symbols-outlined text-outline">explore</span><span>Destinasi Wisata</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="ulasan-dan-rating" href="#"><span class="material-symbols-outlined text-outline">star</span><span>Ulasan &amp; Rating</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="laporan-dan-analitik" href="#"><span class="material-symbols-outlined text-outline">analytics</span><span>Laporan &amp; Analitik</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" data-path="pengaturan" href="#"><span class="material-symbols-outlined text-outline">settings</span><span>Pengaturan</span></a></nav></div></div><div class="p-4 bg-surface-container-lowest shadow-[0_-1px_4px_rgba(0,0,0,0.02)]"><div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low"><div class="flex items-center gap-3 min-w-0"><div class="relative flex-shrink-0"><img alt="Bagus Santoso" class="w-9 h-9 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuVVQwE4CBPsO7Wwq0hUtRLACCxGP9GPshq8bPXrssRzJXKOJ5qXnjT2pbpzCWLY9LWLrNsYt-cpAMUV83tVSgUa5aFR4JHOd0FqLE1TIzTYK0nX8dNSiMEM59Sfe3ustazyjAErhlCSFKuOX1NlPdp5LUb8cEr6SfU7W5XVpWMjZCjexoQNCdon6qkYLhrksUzzO4P9OmXX1NXZcds2mcsKC8l935A6ryeI_mwcqowy46unH02muw"/><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary shadow-sm"></span></div><div class="min-w-0"><span class="font-label-lg text-label-lg font-semibold text-on-surface truncate block">Bagus Santoso</span><span class="font-label-sm text-label-sm text-outline truncate block">Head of Operations</span></div></div><div class="flex items-center gap-1"><a aria-label="Keluar" class="p-1.5 rounded-lg text-outline hover:text-error hover:bg-error-container transition-colors" data-path="login" href="#"><span class="material-symbols-outlined text-headline-sm">logout</span></a></div></div></div></aside><div class="pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-72 right-0 h-20 bg-surface/90 backdrop-blur-xl z-30 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="w-full h-full px-8 flex items-center justify-between gap-6"><div class="flex flex-col justify-center"><div><span class="font-label-sm text-label-sm text-outline">OpenTrip / Dashboard / Ringkasan</span></div><div class="flex items-center gap-3"><span class="font-headline-sm text-headline-sm font-semibold text-inverse-surface">Selamat Datang, Bagus</span><span class="font-label-md text-label-md text-outline">•</span><span class="font-label-md text-label-md text-outline">Rabu, 24 Mei 2025</span></div></div><div class="flex items-center gap-4"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-outline text-headline-sm">search</span><input class="w-72 pl-10 pr-16 py-2 bg-surface-container-lowest rounded-lg font-body-md text-body-md text-on-surface placeholder-outline focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-[0_1px_4px_rgba(25,50,77,0.02)]" placeholder="Cari pesanan, trip, atau traveler..." type="text"/><div class="absolute right-2.5 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-outline"><span>⌘</span><span>K</span></div></div><button aria-label="Notifikasi" class="relative p-2.5 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors shadow-[0_1px_4px_rgba(25,50,77,0.02)]" type="button"><span class="material-symbols-outlined text-headline-sm">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error"></span></button><div class="flex items-center gap-3 pl-2"><button class="flex items-center gap-2 p-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container-low transition-colors shadow-[0_1px_4px_rgba(25,50,77,0.02)]" type="button"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuVVQwE4CBPsO7Wwq0hUtRLACCxGP9GPshq8bPXrssRzJXKOJ5qXnjT2pbpzCWLY9LWLrNsYt-cpAMUV83tVSgUa5aFR4JHOd0FqLE1TIzTYK0nX8dNSiMEM59Sfe3ustazyjAErhlCSFKuOX1NlPdp5LUb8cEr6SfU7W5XVpWMjZCjexoQNCdon6qkYLhrksUzzO4P9OmXX1NXZcds2mcsKC8l935A6ryeI_mwcqowy46unH02muw"/><div class="hidden xl:flex flex-col text-left"><span class="font-label-md text-label-md font-semibold text-on-surface leading-none">Bagus S.</span><span class="flex items-center gap-1 font-label-sm text-label-sm text-tertiary mt-0.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>Online</span></div><span class="material-symbols-outlined text-outline text-label-lg">expand_more</span></button></div></div></div></header><main class="w-full pt-20 px-8 pb-12 flex-1 bg-surface"><div class="flex flex-col w-full gap-6">
+<!-- Header Title & Action Buttons -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-lg text-headline-lg font-bold text-inverse-surface tracking-tight">Manajemen Paket Open Trip</span>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm">Live Editor</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">
+        Kelola seluruh penawaran paket wisata bersama, kuota peserta, jadwal, dan penetapan harga.
+      </p>
+</div>
+<div class="flex items-center gap-3">
+<button class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-lg text-label-lg shadow-sm hover:bg-surface-container-low transition-all" type="button">
+<span class="material-symbols-outlined text-outline">file_download</span>
+<span>Ekspor Data (Excel/CSV)</span>
+</button>
+<button class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg shadow-md hover:bg-primary/90 transition-all" type="button">
+<span class="material-symbols-outlined text-on-primary">add_circle</span>
+<span>+ Tambah Paket Trip Baru</span>
+</button>
+</div>
+</div>
+<!-- Operational Filter, Counters & Toolbar Card -->
+<div class="flex flex-col rounded-xl bg-surface-container-lowest p-5 shadow-sm gap-4">
+<!-- Top Quick Status Counters -->
+<div class="flex flex-wrap items-center justify-between gap-3 pb-3">
+<div class="flex flex-wrap items-center gap-2">
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary font-label-md text-label-md transition-colors" type="button">
+<span>Semua Paket</span>
+<span class="px-2 py-0.2 rounded-full bg-primary text-on-primary font-label-sm text-label-sm">48</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-md text-label-md hover:bg-surface-container transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span>Aktif</span>
+<span class="font-semibold text-on-surface">34</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-md text-label-md hover:bg-surface-container transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span>Penuh</span>
+<span class="font-semibold text-on-surface">8</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-md text-label-md hover:bg-surface-container transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+<span>Draft</span>
+<span class="font-semibold text-on-surface">6</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Tampilan:</span>
+<div class="flex items-center bg-surface-container-low rounded-lg p-0.5">
+<button class="p-1.5 rounded-md bg-surface-container-lowest text-primary shadow-sm" title="Grid Card View" type="button">
+<span class="material-symbols-outlined text-headline-sm">grid_view</span>
+</button>
+<button class="p-1.5 rounded-md text-outline hover:text-on-surface transition-colors" title="Table View" type="button">
+<span class="material-symbols-outlined text-headline-sm">table_rows</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Search & Filter Controls -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
+<!-- Search Input -->
+<div class="md:col-span-4 relative flex items-center">
+<span class="material-symbols-outlined absolute left-3.5 text-outline text-headline-sm">search</span>
+<input class="w-full pl-10 pr-4 py-2.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface placeholder-outline focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 transition-all" placeholder="Cari nama trip, kode paket, atau destinasi..." type="text"/>
+</div>
+<!-- Category Filter -->
+<div class="md:col-span-2 relative">
+<select class="w-full appearance-none pl-3.5 pr-8 py-2.5 bg-surface-container-low rounded-lg font-label-md text-label-md text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 transition-all">
+<option>Semua Kategori</option>
+<option>Wisata Bahari</option>
+<option>Pegunungan</option>
+<option>Budaya &amp; Sejarah</option>
+<option>City Tour</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-3 text-outline pointer-events-none text-headline-sm">expand_more</span>
+</div>
+<!-- Status Filter -->
+<div class="md:col-span-2 relative">
+<select class="w-full appearance-none pl-3.5 pr-8 py-2.5 bg-surface-container-low rounded-lg font-label-md text-label-md text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 transition-all">
+<option>Semua Status</option>
+<option>Aktif</option>
+<option>Segera Berangkat</option>
+<option>Penuh</option>
+<option>Draft</option>
+<option>Selesai</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-3 text-outline pointer-events-none text-headline-sm">expand_more</span>
+</div>
+<!-- Period Filter -->
+<div class="md:col-span-2 relative">
+<select class="w-full appearance-none pl-3.5 pr-8 py-2.5 bg-surface-container-low rounded-lg font-label-md text-label-md text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 transition-all">
+<option>Bulan Depan (Jun 2025)</option>
+<option>Bulan Ini (Mei 2025)</option>
+<option>Kuartal 3 (Jul - Sep 2025)</option>
+<option>Kustom Tanggal...</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-3 text-outline pointer-events-none text-headline-sm">calendar_month</span>
+</div>
+<!-- Sort Filter -->
+<div class="md:col-span-2 relative">
+<select class="w-full appearance-none pl-3.5 pr-8 py-2.5 bg-surface-container-low rounded-lg font-label-md text-label-md text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 transition-all">
+<option>Keberangkatan Terdekat</option>
+<option>Harga: Terendah - Tertinggi</option>
+<option>Harga: Tertinggi - Terendah</option>
+<option>Keterisian Terbanyak</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-3 text-outline pointer-events-none text-headline-sm">sort</span>
+</div>
+</div>
+</div>
+<!-- Trips Catalog Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+<!-- Card 1: Sailing Komodo (Penuh) -->
+<div class="flex flex-col bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+<div class="relative h-48 w-full overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Traditional wooden luxury phinisi schooner boat cruising on turquoise ocean waters surrounded by dramatic volcanic hills of Komodo National Park under bright tropical sunlight with clear blue sky." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBNjkdPOzTEeahDECqm-RmKoFu0hJ5Y-bGFtCAf7B657lhCPlEYbavq5h83NJ3KNuYx-SWWUxPjzFHTkauNH2FLdyg_2XBtJ6mHRZn9c2bIfbt8AkUZVvZyeCpsf6V1FmmGka-nxaf3r3XcppD2SqGduRP9vf409xOEXbSM_QyxIROrTNL7V99NVu_OjaIXKVQA67OBmsUkRrsTKai5hYb-wC2Birgjwi-DGOcn1Yu8EEH33DAcB5Z_"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-black/30"></div>
+<div class="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-error text-on-error font-label-sm text-label-sm tracking-wide shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-on-error animate-pulse"></span>
+          PENUH
+        </div>
+<div class="absolute top-3 right-3 flex items-center">
+<button class="p-1.5 rounded-full bg-inverse-surface/60 text-surface hover:bg-inverse-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-headline-sm">more_vert</span>
+</button>
+</div>
+<div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+<span class="px-2 py-0.5 rounded bg-surface/90 backdrop-blur-md text-primary font-label-sm text-label-sm">KODE: KMD-043</span>
+<span class="text-surface font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-tertiary-fixed text-headline-sm">star</span>
+            4.9 (42)
+          </span>
+</div>
+</div>
+<div class="p-5 flex flex-col flex-1 justify-between gap-4">
+<div>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md mb-1">
+<span class="material-symbols-outlined text-headline-sm">location_on</span>
+<span class="truncate">Labuan Bajo, Flores, NTT</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-inverse-surface line-clamp-1 group-hover:text-primary transition-colors">
+            Sailing Komodo Liveaboard 4D3N
+          </h3>
+<div class="flex items-center gap-3 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">schedule</span> 4H 3M
+            </span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">directions_boat</span> Phinisi Luxury
+            </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-xl flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-md text-label-md">
+<span class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline text-headline-sm">date_range</span> 06 - 09 Jun 2025
+            </span>
+<span class="font-bold text-error">12 / 12 Pax (100%)</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-error h-full rounded-full w-full"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Tarif per Pax</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Rp 3.750.000</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-2 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors" type="button">
+              Peserta (12)
+            </button>
+<button class="p-2 rounded-lg bg-surface-container-low text-primary hover:bg-primary hover:text-on-primary transition-colors" title="Ubah Trip" type="button">
+<span class="material-symbols-outlined text-headline-sm">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 2: Bromo Midnight (Segera Berangkat) -->
+<div class="flex flex-col bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+<div class="relative h-48 w-full overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Breathtaking dawn sunrise over Mount Bromo active caldera with misty sea of sand and Mount Semeru volcano erupting softly in the background bathed in golden morning glow." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC4usiLGs-ebwyvP8HkhEa3jbEYHQOSkPBZvcOpRHaGv-eWMQf6Gvy11BjqGPvUyomIgdyg_UngL9KXj5SDx34gzBBIFj7h3or9SdnECKIobxSOGYftC1J3EaoPsY2TKnkUWErf7fzoJMEzxGhCP5UdMeIeoGu8eNGT1pAc6QL8v3bwR0UZNNJ5k6NHpaSSQZZ15x2VWlkqlH7e7Ch69UebV2cFifiS31yjFRK9htZZbd-rJFiMIzEm"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-black/30"></div>
+<div class="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm tracking-wide shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-on-secondary-container animate-ping"></span>
+          SEGERA BERANGKAT
+        </div>
+<div class="absolute top-3 right-3 flex items-center">
+<button class="p-1.5 rounded-full bg-inverse-surface/60 text-surface hover:bg-inverse-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-headline-sm">more_vert</span>
+</button>
+</div>
+<div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+<span class="px-2 py-0.5 rounded bg-surface/90 backdrop-blur-md text-primary font-label-sm text-label-sm">KODE: BRM-018</span>
+<span class="text-surface font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-tertiary-fixed text-headline-sm">star</span>
+            4.8 (89)
+          </span>
+</div>
+</div>
+<div class="p-5 flex flex-col flex-1 justify-between gap-4">
+<div>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md mb-1">
+<span class="material-symbols-outlined text-headline-sm">location_on</span>
+<span class="truncate">Probolinggo &amp; Pasuruan, Jawa Timur</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-inverse-surface line-clamp-1 group-hover:text-primary transition-colors">
+            Eksplorasi Sunrise Bromo Midnight
+          </h3>
+<div class="flex items-center gap-3 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">schedule</span> 2H 1M
+            </span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">directions_car</span> Jeep 4x4 Offroad
+            </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-xl flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-md text-label-md">
+<span class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline text-headline-sm">date_range</span> 30 Mei - 01 Jun 2025
+            </span>
+<span class="font-bold text-primary">18 / 20 Pax (90%)</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 90%;"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Tarif per Pax</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Rp 850.000</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-2 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors" type="button">
+              Peserta (18)
+            </button>
+<button class="p-2 rounded-lg bg-surface-container-low text-primary hover:bg-primary hover:text-on-primary transition-colors" title="Ubah Trip" type="button">
+<span class="material-symbols-outlined text-headline-sm">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 3: Karimunjawa Paradise (Aktif) -->
+<div class="flex flex-col bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+<div class="relative h-48 w-full overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Crystal clear tropical lagoon in Karimunjawa archipelago with powdery white sand beach, lush coconut palms, and colorful shallow coral reefs clearly visible underwater." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwbCKJQuZZQVoDl8YaMnCSSAme0T2P2cgfcoKhGx7H4N1CKL761cdpVcudZf9NUgG73AA8sIGO6hSS3l5YCRw8tt2Um3FJ9eYxY34HQEtOsFM5Hl4uskabte3XRPCfgZhU31qPv5l_4D_VnX1gtJvhWRccUkmzuTAMQQAjIouey9ZFXhWtqV3CbvHy3bKUOUhL_7kXEVYbTckLDE818MxIqa_HpTRCJ_JjsF7jvoBdhgyEp011Si7N"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-black/30"></div>
+<div class="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm tracking-wide shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+          AKTIF
+        </div>
+<div class="absolute top-3 right-3 flex items-center">
+<button class="p-1.5 rounded-full bg-inverse-surface/60 text-surface hover:bg-inverse-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-headline-sm">more_vert</span>
+</button>
+</div>
+<div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+<span class="px-2 py-0.5 rounded bg-surface/90 backdrop-blur-md text-primary font-label-sm text-label-sm">KODE: KMJ-022</span>
+<span class="text-surface font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-tertiary-fixed text-headline-sm">star</span>
+            4.7 (34)
+          </span>
+</div>
+</div>
+<div class="p-5 flex flex-col flex-1 justify-between gap-4">
+<div>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md mb-1">
+<span class="material-symbols-outlined text-headline-sm">location_on</span>
+<span class="truncate">Kepulauan Karimunjawa, Jepara</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-inverse-surface line-clamp-1 group-hover:text-primary transition-colors">
+            Island Hopping Karimunjawa Paradise
+          </h3>
+<div class="flex items-center gap-3 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">schedule</span> 3H 2M
+            </span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">directions_boat</span> Fast Boat Express
+            </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-xl flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-md text-label-md">
+<span class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline text-headline-sm">date_range</span> 12 - 14 Jun 2025
+            </span>
+<span class="font-bold text-tertiary">16 / 25 Pax (64%)</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-tertiary h-full rounded-full" style="width: 64%;"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Tarif per Pax</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Rp 1.150.000</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-2 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors" type="button">
+              Kelola Kuota
+            </button>
+<button class="p-2 rounded-lg bg-surface-container-low text-primary hover:bg-primary hover:text-on-primary transition-colors" title="Ubah Trip" type="button">
+<span class="material-symbols-outlined text-headline-sm">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 4: Kawah Ijen & Blue Fire (Aktif) -->
+<div class="flex flex-col bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+<div class="relative h-48 w-full overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Stunning mystical electric blue flames burning in Mount Ijen volcanic crater against dark night sky with turquoise sulfur lake visible beneath early morning light in East Java." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAfT_lTjI-W5GMeuycDtT7c4v_AlPXdwDqQQYtOSbmUlPQ0VtL0W3Ilz7pShNuXRz96cyk7lbFi1FuUILCDiqjHg1BMJwNmE8OUc8Iw0qEc5G5XJ50z2-YkcW0Rd9somZdBR_8ipcMMLq56yigqGscFIylM5Q35ddHxeSHbj2GsoxFQ8ehpUqX7pJThULX8g6TN7HTEPDRYJs4RDpEaN9MXvQvpabYPji9pHs1t7v-RwkpIp5Lc6nhC"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-black/30"></div>
+<div class="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm tracking-wide shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+          AKTIF
+        </div>
+<div class="absolute top-3 right-3 flex items-center">
+<button class="p-1.5 rounded-full bg-inverse-surface/60 text-surface hover:bg-inverse-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-headline-sm">more_vert</span>
+</button>
+</div>
+<div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+<span class="px-2 py-0.5 rounded bg-surface/90 backdrop-blur-md text-primary font-label-sm text-label-sm">KODE: IJN-009</span>
+<span class="text-surface font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-tertiary-fixed text-headline-sm">star</span>
+            4.9 (51)
+          </span>
+</div>
+</div>
+<div class="p-5 flex flex-col flex-1 justify-between gap-4">
+<div>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md mb-1">
+<span class="material-symbols-outlined text-headline-sm">location_on</span>
+<span class="truncate">Banyuwangi, Jawa Timur</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-inverse-surface line-clamp-1 group-hover:text-primary transition-colors">
+            Jelajah Kawah Ijen &amp; Blue Fire Midnight
+          </h3>
+<div class="flex items-center gap-3 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">schedule</span> 2H 1M
+            </span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">directions_bus</span> HiAce Executive
+            </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-xl flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-md text-label-md">
+<span class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline text-headline-sm">date_range</span> 14 - 15 Jun 2025
+            </span>
+<span class="font-bold text-tertiary">10 / 15 Pax (66%)</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-tertiary h-full rounded-full" style="width: 66%;"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Tarif per Pax</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Rp 650.000</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-2 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors" type="button">
+              Peserta (10)
+            </button>
+<button class="p-2 rounded-lg bg-surface-container-low text-primary hover:bg-primary hover:text-on-primary transition-colors" title="Ubah Trip" type="button">
+<span class="material-symbols-outlined text-headline-sm">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 5: Nusa Penida Barat & Timur (Aktif) -->
+<div class="flex flex-col bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+<div class="relative h-48 w-full overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Iconic T-Rex shaped cliff of Kelingking Beach in Nusa Penida Bali with dramatic turquoise ocean waves crashing onto pristine white sand cove beneath sunshine." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuTOzKzQTFDHi3S1a-yMWyanUKxujGKLk7iXkKO08yKTaofdMkC5yfGcBjJfJ8xvcnWnIBPGqbFMsVj3TWvsYK1AceGNxU_iB5v0FY_2E0uW9e55iPIynA8A_9W-HZoKWkZgVBT53z_EP0eB9349S7Mi6r48e_AKW1m3KSDtSUXBx0au1HCDPgVdKKKlbeSt1Gex4Vjs3ahE_ijf6ffmBSf0mNzA5ClvDhlqc08bUn_DQFr8bdadCh"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-black/30"></div>
+<div class="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm tracking-wide shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+          AKTIF
+        </div>
+<div class="absolute top-3 right-3 flex items-center">
+<button class="p-1.5 rounded-full bg-inverse-surface/60 text-surface hover:bg-inverse-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-headline-sm">more_vert</span>
+</button>
+</div>
+<div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+<span class="px-2 py-0.5 rounded bg-surface/90 backdrop-blur-md text-primary font-label-sm text-label-sm">KODE: NPD-015</span>
+<span class="text-surface font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-tertiary-fixed text-headline-sm">star</span>
+            4.8 (67)
+          </span>
+</div>
+</div>
+<div class="p-5 flex flex-col flex-1 justify-between gap-4">
+<div>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md mb-1">
+<span class="material-symbols-outlined text-headline-sm">location_on</span>
+<span class="truncate">Klungkung, Bali</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-inverse-surface line-clamp-1 group-hover:text-primary transition-colors">
+            Pesona Hidden Gem Nusa Penida Barat &amp; Timur
+          </h3>
+<div class="flex items-center gap-3 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">schedule</span> 3H 2M
+            </span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">directions_boat</span> Fastboat + APV
+            </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-xl flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-md text-label-md">
+<span class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline text-headline-sm">date_range</span> 20 - 22 Jun 2025
+            </span>
+<span class="font-bold text-tertiary">8 / 16 Pax (50%)</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-tertiary h-full rounded-full" style="width: 50%;"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Tarif per Pax</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Rp 1.450.000</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-2 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors" type="button">
+              Peserta (8)
+            </button>
+<button class="p-2 rounded-lg bg-surface-container-low text-primary hover:bg-primary hover:text-on-primary transition-colors" title="Ubah Trip" type="button">
+<span class="material-symbols-outlined text-headline-sm">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 6: Gunung Prau & Dieng (Draft) -->
+<div class="flex flex-col bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group opacity-85 hover:opacity-100">
+<div class="relative h-48 w-full overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Campers tents on the summit ridge of Mount Prau overlooking sea of golden clouds with majestic peaks of Mount Sindoro and Sumbing illuminated during sunrise in Dieng Wonosobo." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtTroQBUQsWAmx_xxiBoHSUYFW4XkEVvP4SnRqnccCxZdRDVPqwe48SHAzdyi_62JJhxiuuJn-WpiUQynVTyRmaVpo_87BRG7SEc0HqSlZ-oVyZ7au105FHJnvi57K58OKNUrrh5KJYdfs8BMJkYdXSzEaQf027anBYR-QVPWkDyQdo2zEZ1lPVw6jS1pXwmLeQLG_upvRLFyddWKJOCRbjldVUi7h39x5XL07saFoJIuH36SL-6IF"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-black/30"></div>
+<div class="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm tracking-wide shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+          DRAFT
+        </div>
+<div class="absolute top-3 right-3 flex items-center">
+<button class="p-1.5 rounded-full bg-inverse-surface/60 text-surface hover:bg-inverse-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-headline-sm">more_vert</span>
+</button>
+</div>
+<div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+<span class="px-2 py-0.5 rounded bg-surface/90 backdrop-blur-md text-on-surface-variant font-label-sm text-label-sm">KODE: PRU-004</span>
+<span class="text-surface font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-outline text-headline-sm">help_outline</span>
+            Belum Dirilis
+          </span>
+</div>
+</div>
+<div class="p-5 flex flex-col flex-1 justify-between gap-4">
+<div>
+<div class="flex items-center gap-1.5 text-secondary font-label-md text-label-md mb-1">
+<span class="material-symbols-outlined text-headline-sm">location_on</span>
+<span class="truncate">Wonosobo, Jawa Tengah</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-inverse-surface line-clamp-1 group-hover:text-primary transition-colors">
+            Trekking Golden Sunrise Gunung Prau &amp; Dieng
+          </h3>
+<div class="flex items-center gap-3 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">schedule</span> 2H 1M
+            </span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-outline">directions_bus</span> Bus Pariwisata
+            </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-xl flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-md text-label-md">
+<span class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline text-headline-sm">date_range</span> 27 - 28 Jun 2025
+            </span>
+<span class="font-bold text-outline">0 / 20 Pax (0%)</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-outline-variant h-full rounded-full" style="width: 0%;"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-label-sm text-label-sm text-outline block">Tarif Rencana</span>
+<span class="font-headline-sm text-headline-sm font-bold text-inverse-surface">Rp 550.000</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors" type="button">
+              Publikasikan
+            </button>
+<button class="p-2 rounded-lg bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high transition-colors" title="Ubah Trip" type="button">
+<span class="material-symbols-outlined text-headline-sm">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Pagination and Summary Footer -->
+<div class="flex flex-col sm:flex-row items-center justify-between p-4 bg-surface-container-lowest rounded-xl shadow-sm gap-4 mt-2">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md text-on-surface-variant">Menampilkan</span>
+<span class="font-label-md text-label-md text-on-surface bg-surface-container-low px-2 py-0.5 rounded">1 - 6</span>
+<span class="font-body-md text-body-md text-on-surface-variant">dari <strong class="text-on-surface">48</strong> paket trip</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-outline bg-surface-container-low hover:text-on-surface hover:bg-surface-container transition-colors disabled:opacity-40" disabled="" type="button">
+<span class="material-symbols-outlined text-headline-sm">chevron_left</span>
+<span class="font-label-md text-label-md">Sebelumnya</span>
+</button>
+<div class="flex items-center gap-1 px-1">
+<button class="w-8 h-8 rounded-lg bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center shadow-sm" type="button">
+          1
+        </button>
+<button class="w-8 h-8 rounded-lg text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors" type="button">
+          2
+        </button>
+<button class="w-8 h-8 rounded-lg text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors" type="button">
+          3
+        </button>
+<button class="w-8 h-8 rounded-lg text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors" type="button">
+          4
+        </button>
+<span class="w-6 text-center text-outline font-label-md text-label-md">...</span>
+<button class="w-8 h-8 rounded-lg text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors" type="button">
+          8
+        </button>
+</div>
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-on-surface bg-surface-container-low hover:bg-surface-container transition-colors" type="button">
+<span class="font-label-md text-label-md">Selanjutnya</span>
+<span class="material-symbols-outlined text-headline-sm">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  // Dynamic visual feedback for interactive filters and buttons
+  document.querySelectorAll('select').forEach(elem => {
+    elem.addEventListener('change', () => {
+      elem.classList.add('ring-2', 'ring-primary/20');
+      setTimeout(() => elem.classList.remove('ring-2', 'ring-primary/20'), 500);
+    });
+  });
+</script></main></div></body></html>

@@ -1,0 +1,15 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:angle="135"
+                android:startColor="#3B82F6"
+                android:endColor="#2563EB" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/tripwise_launcher_mark"
+        android:width="80dp"
+        android:height="73dp"
+        android:gravity="center" />
+</layer-list>
