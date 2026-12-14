@@ -42,6 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->statefulApi();
 
+        // Di belakang reverse proxy / tunnel HTTPS (Cloudflare, ngrok), header
+        // X-Forwarded-* dipakai agar URL yang dihasilkan tetap https.
+        $middleware->trustProxies(at: '*');
+
         // Header keamanan untuk semua respons (web admin, portal user, API).
         $middleware->append(SecurityHeaders::class);
 
