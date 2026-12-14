@@ -17,3 +17,7 @@ Thumbs.db
 *.jks
 *.keystore
 local.properties
+
+# === File IDE ===
+.idea/
+
