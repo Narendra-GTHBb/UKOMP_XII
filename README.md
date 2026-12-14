@@ -1,5 +1,8 @@
 # Tripwise — Sistem Pendaftaran & Pembayaran Open Trip
 
+> 🧭 **Penilai: mulai dari sini → [PANDUAN_PENILAIAN.md](PANDUAN_PENILAIAN.md)**
+> Satu halaman berisi link live, akun demo, peta fitur → lokasi kode, dan hasil pengujian.
+
 **Proyek UKOMP XII** — Aplikasi manajemen dan pendaftaran perjalanan wisata **Tripwise** berbasis **Laravel 12 (Web Admin Blade & REST API)** dan **Android Jetpack Compose (Kotlin)** dengan integrasi pembayaran aman **Midtrans Snap Payment Gateway**.
 
 ---
