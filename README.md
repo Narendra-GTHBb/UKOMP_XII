@@ -1,6 +1,59 @@
-# OpenTrip — Sistem Pendaftaran & Pembayaran Open Trip (UKK SMK RPL 2026)
+# Tripwise — Sistem Pendaftaran & Pembayaran Open Trip
 
-Aplikasi manajemen dan pendaftaran perjalanan wisata **OpenTrip** berbasis **Laravel 12 (Web Admin Blade & REST API)** dan **Android Jetpack Compose (Kotlin)** dengan integrasi pembayaran aman **Midtrans Snap Payment Gateway**.
+**Proyek UKOMP XII** — Aplikasi manajemen dan pendaftaran perjalanan wisata **Tripwise** berbasis **Laravel 12 (Web Admin Blade & REST API)** dan **Android Jetpack Compose (Kotlin)** dengan integrasi pembayaran aman **Midtrans Snap Payment Gateway**.
+
+---
+
+## ⚡ Ringkasan Cepat (untuk penilaian)
+
+**Kebutuhan:** PHP ≥ 8.2, Composer, Node.js ≥ 18, MySQL/MariaDB (Laragon), Android Studio (opsional, hanya untuk APK).
+
+### Menjalankan Web Admin
+
+```bash
+cd web
+composer install
+copy .env.example .env          # Windows  (Linux/macOS: cp .env.example .env)
+php artisan key:generate
+php artisan migrate --seed
+npm install
+npm run build
+php artisan serve --host=0.0.0.0 --port=8765
+```
+
+Buka:
+- Katalog publik: **http://127.0.0.1:8765**
+- Panel admin: **http://127.0.0.1:8765/admin/login**
+
+**Akun demo:**
+| Peran | Email | Kata sandi |
+|---|---|---|
+| Admin | `admin@opentrip.test` | `password123` |
+| Peserta | `peserta@opentrip.test` | `password123` (lalu verifikasi OTP) |
+
+**Kode OTP email saat demo lokal:** buka **http://127.0.0.1:8025** (Mailpit bawaan Laragon).
+Kalau Mailpit belum jalan, jalankan `C:\laragon\bin\mailpit\mailpit.exe`, atau ganti `.env` ke SMTP lain (lihat bagian [Konfigurasi Environment](#1-konfigurasi-environment-webenv)).
+
+### Menjalankan Aplikasi Android
+
+1. Buka folder `apk/` di Android Studio.
+2. Isi `apk/local.properties` (tidak ikut repo):
+   ```properties
+   opentrip.api.baseUrl=http://10.0.2.2:8765/api/   # emulator
+   # atau http://<IP-LAN-KOMPUTER>:8765/api/       # HP fisik
+   ```
+3. Run 'app', lalu login dengan `peserta@opentrip.test` + OTP dari Mailpit.
+4. Build APK: `cd apk; .\gradlew.bat assembleDebug` → `apk/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Ringkasan teknis
+
+| Aspek | Nilai |
+|---|---|
+| Test backend | **213 test, 986 assertion** (`cd web; php artisan test`) |
+| Unit test APK | 15 test (`cd apk; .\gradlew.bat testDebugUnitTest`) |
+| Route | 112 (26 API, 48 admin, 15 user, sisanya publik) |
+| Keamanan | Security headers + CSP, token Sanctum 30 hari, akun nonaktif langsung dicabut, NIK terenkripsi & dimasking, upload hanya jpg/png/webp, webhook Midtrans terverifikasi signature |
+| Dokumen | [`web/docs/`](web/docs) — panduan demo, penilaian keterampilan, alur logika, laporan UAT, checklist keamanan produksi |
 
 ---
 
@@ -15,7 +68,7 @@ Aplikasi manajemen dan pendaftaran perjalanan wisata **OpenTrip** berbasis **Lar
 
 ---
 
-## 🛠️ Persyaratan Sistem
+## 🛠️ Persyaratan Sistem Detail
 
 - PHP >= 8.2 (dengan ekstensi `pdo_mysql`, `openssl`, `mbstring`, `curl`)
 - Composer >= 2.x
@@ -35,7 +88,7 @@ cp .env.example .env
 ```
 Pastikan pengaturan database dan Midtrans Sandbox terisi:
 ```dotenv
-APP_NAME=OpenTrip
+APP_NAME=Tripwise
 APP_ENV=local
 APP_KEY=base64:...
 APP_DEBUG=true
@@ -102,7 +155,7 @@ php artisan serve --host=0.0.0.0 --port=8765
 ```
 Buka browser:
 - **Katalog Publik Web:** `http://127.0.0.1:8765`
-- **Portal Admin OpenTrip:** `http://127.0.0.1:8765/admin/login`
+- **Panel Admin Tripwise:** `http://127.0.0.1:8765/admin/login`
 
 ---
 
