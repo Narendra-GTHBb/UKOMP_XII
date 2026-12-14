@@ -4,7 +4,7 @@
 
 ---
 
-## ⚡ Ringkasan Cepat (untuk penilaian)
+## ⚡ Ringkasan Cepat 
 
 **Kebutuhan:** PHP ≥ 8.2, Composer, Node.js ≥ 18, MySQL/MariaDB (Laragon), Android Studio (opsional, hanya untuk APK).
 
