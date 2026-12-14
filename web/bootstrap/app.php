@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureUserRole;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -29,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role.admin' => EnsureAdminRole::class,
             'role.user' => EnsureUserRole::class,
+            'account.active' => EnsureAccountIsActive::class,
             // Alias bawaan Sanctum untuk cek ability token (admin/user).
             'ability' => CheckAbilities::class,
             'abilities' => CheckAbilities::class,
@@ -38,6 +41,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->statefulApi();
+
+        // Header keamanan untuk semua respons (web admin, portal user, API).
+        $middleware->append(SecurityHeaders::class);
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Semua request /api/* selalu dibalas JSON, bukan HTML.

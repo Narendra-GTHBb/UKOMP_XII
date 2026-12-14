@@ -69,7 +69,16 @@ android {
             "GOOGLE_WEB_CLIENT_ID",
             buildConfigString(configuredProperty("google.webClientId") ?: ""),
         )
-
+        buildConfigField(
+            "String",
+            "TURNSTILE_SITE_KEY",
+            buildConfigString(configuredProperty("turnstile.siteKey") ?: ""),
+        )
+        buildConfigField(
+            "String",
+            "TURNSTILE_HOST",
+            buildConfigString(configuredProperty("turnstile.host") ?: "tripwise.local"),
+        )
         // Hanya debug yang boleh cleartext; release tetap false.
         manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
@@ -183,6 +192,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
+
+    // QR e-tiket dirender lokal dari konten teks (tanpa internet).
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

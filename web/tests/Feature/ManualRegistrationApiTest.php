@@ -21,8 +21,8 @@ class ManualRegistrationApiTest extends TestCase
             'first_name' => 'Dewi',
             'last_name' => 'Lestari',
             'email' => 'dewi.baru@example.com',
-            'password' => 'rahasia-kuat',
-            'password_confirmation' => 'rahasia-kuat',
+            'password' => 'Rahasia-Kuat9!',
+            'password_confirmation' => 'Rahasia-Kuat9!',
         ])->assertStatus(202)
             ->assertJsonPath('data.registration_required', true)
             ->assertJsonPath('data.email', 'dewi.baru@example.com');
@@ -43,8 +43,8 @@ class ManualRegistrationApiTest extends TestCase
             ->assertJsonPath('data.user.terms_accepted', false);
 
         $user = User::where('email', 'dewi.baru@example.com')->firstOrFail();
-        $this->assertTrue(Hash::check('rahasia-kuat', $user->password));
-        $this->assertNotSame('rahasia-kuat', $user->password);
+        $this->assertTrue(Hash::check('Rahasia-Kuat9!', $user->password));
+        $this->assertNotSame('Rahasia-Kuat9!', $user->password);
         $this->assertDatabaseMissing('pending_registrations', ['email' => 'dewi.baru@example.com']);
         $this->assertNotEmpty($verify->json('data.token'));
 
@@ -72,8 +72,8 @@ class ManualRegistrationApiTest extends TestCase
         $this->postJson('/api/auth/register', [
             'first_name' => 'Sudah',
             'email' => 'sudah@example.com',
-            'password' => 'password-baru',
-            'password_confirmation' => 'password-baru',
+            'password' => 'Password-Baru9!',
+            'password_confirmation' => 'Password-Baru9!',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('email');
 

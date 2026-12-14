@@ -169,10 +169,32 @@
                     <p class="mt-2 break-all font-mono text-xl font-extrabold tracking-wide text-[#005da6]">{{ $registration->registration_code }}</p>
                     <p class="mt-2 text-xs leading-5 text-slate-500">Gunakan kode ini saat menghubungi penyelenggara mengenai reservasi.</p>
                 </div>
+
+                @php $qrSvg = app(\App\Services\TicketQrService::class)->svgForRegistration($registration, 220); @endphp
+                @if($qrSvg !== '')
+                    <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-center">
+                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">QR check-in peserta</p>
+                        <div class="mx-auto mt-3 w-44 max-w-full [&>svg]:h-auto [&>svg]:w-full">
+                            {!! $qrSvg !!}
+                        </div>
+                        <p class="mt-3 text-xs leading-5 text-slate-500">
+                            Tunjukkan QR ini ke koordinator di titik kumpul. Hasil pindai membuka halaman verifikasi resmi tiket Anda.
+                        </p>
+                    </div>
+                @endif
                 <div class="mt-4 rounded-2xl bg-white p-4">
-                    <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Peserta</p>
-                    <p class="mt-1 text-sm font-extrabold text-slate-900">{{ $registration->participant_name }}</p>
-                    <p class="mt-1 text-xs text-slate-600">{{ $registration->phone }}</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Daftar peserta ({{ $registration->pax_count }} pax)</p>
+                    <div class="mt-2 space-y-2">
+                        @foreach($registration->passengerList() as $index => $passenger)
+                            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 last:border-0 last:pb-0">
+                                <div>
+                                    <p class="text-sm font-extrabold text-slate-900">{{ $index + 1 }}. {{ $passenger['name'] }}</p>
+                                    <p class="text-xs text-slate-500">{{ $passenger['phone'] }}</p>
+                                </div>
+                                <p class="font-mono text-[11px] text-slate-500">••••{{ substr($passenger['nik'], -4) }}</p>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
             </aside>
         </section>

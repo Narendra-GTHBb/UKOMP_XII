@@ -50,28 +50,31 @@ class OtpSecurityTest extends TestCase
         $this->assertDatabaseMissing('otp_codes', ['email' => 'gagal-kirim@example.com']);
     }
 
-    public function test_otp_request_response_does_not_reveal_whether_email_is_registered(): void
+    public function test_login_rejects_unknown_email_and_wrong_password_before_sending_otp(): void
     {
         Mail::fake();
 
         User::create([
             'name' => 'User Terdaftar',
             'email' => 'terdaftar@example.com',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('Password123!'),
             'role' => 'user',
             'is_active' => true,
         ]);
 
-        $known = $this->postJson('/api/auth/otp/request', ['email' => 'terdaftar@example.com']);
-        $unknown = $this->postJson('/api/auth/otp/request', ['email' => 'belum-terdaftar@example.com']);
+        $unknown = $this->postJson('/api/auth/login', [
+            'email' => 'belum-terdaftar@example.com',
+            'password' => 'Password123!',
+        ]);
+        $wrong = $this->postJson('/api/auth/login', [
+            'email' => 'terdaftar@example.com',
+            'password' => 'Password-Salah9!',
+        ]);
 
-        $known->assertOk()->assertJsonPath('success', true);
-        $unknown->assertOk()->assertJsonPath('success', true);
+        $unknown->assertStatus(422)->assertJsonValidationErrors(['email']);
+        $wrong->assertStatus(422)->assertJsonValidationErrors(['password']);
 
-        $this->assertSame(
-            $known->json('message'),
-            $unknown->json('message'),
-        );
+        $this->assertDatabaseCount('otp_codes', 0);
     }
 
     public function test_otp_verification_is_locked_after_five_failed_attempts(): void
@@ -116,13 +119,29 @@ class OtpSecurityTest extends TestCase
         Mail::fake();
 
         for ($request = 1; $request <= 5; $request++) {
-            $this->postJson('/api/auth/otp/request', [
+            $this->postJson('/api/auth/login', [
                 'email' => "spam-{$request}@example.com",
-            ])->assertOk();
+                'password' => 'Password123!',
+            ])->assertStatus(422);
         }
 
-        $this->postJson('/api/auth/otp/request', [
+        $this->postJson('/api/auth/login', [
             'email' => 'spam-keenam@example.com',
+            'password' => 'Password123!',
         ])->assertStatus(429)->assertJsonPath('success', false);
+    }
+
+    public function test_otp_request_fails_loudly_when_mailer_is_log(): void
+    {
+        config(['mail.default' => 'log']);
+
+        try {
+            app(OtpService::class)->requestOtp('mode-log@example.com');
+            $this->fail('Permintaan OTP harus gagal saat mailer masih mode log.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('email', $exception->errors());
+        }
+
+        $this->assertDatabaseMissing('otp_codes', ['email' => 'mode-log@example.com']);
     }
 }

@@ -76,7 +76,7 @@ class PaymentWebhookTest extends TestCase
             'user_id' => $this->user->id,
             'trip_package_id' => $this->trip->id,
             'participant_name' => 'Peserta Tes',
-            'nik' => '3201010101010001',
+            'nik' => '3201010101900001',
             'phone' => '081234567890',
             'emergency_name' => 'Kontak Darurat',
             'emergency_phone' => '081234567891',
@@ -341,7 +341,10 @@ class PaymentWebhookTest extends TestCase
 
     private function bindFakePaymentService(?array $remoteStatus): FakePaymentService
     {
-        $fake = new FakePaymentService(app(TripService::class));
+        $fake = new FakePaymentService(
+            app(TripService::class),
+            app(\App\Services\ActivityLogService::class),
+        );
         $fake->remoteStatus = $remoteStatus;
 
         $this->app->instance(PaymentService::class, $fake);

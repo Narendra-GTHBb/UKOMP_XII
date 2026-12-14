@@ -2,9 +2,22 @@ package com.basecamp.app.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/** Request kirim OTP email */
-data class OtpRequest(
+/** Request login: password diverifikasi sebelum OTP dikirim. */
+data class LoginRequest(
     val email: String,
+    val password: String,
+    @SerializedName("turnstile_token") val turnstileToken: String? = null,
+)
+
+/** Request kirim ulang OTP untuk pendaftaran yang belum selesai. */
+data class OtpResendRequest(
+    @SerializedName("registration_token") val registrationToken: String,
+)
+
+/** Request kirim ulang OTP login setelah password terverifikasi. */
+data class LoginOtpResendRequest(
+    val email: String,
+    val password: String,
 )
 
 /** Request verifikasi kode OTP 6 digit */
@@ -20,6 +33,7 @@ data class RegisterRequest(
     val email: String,
     val password: String,
     @SerializedName("password_confirmation") val passwordConfirmation: String,
+    @SerializedName("turnstile_token") val turnstileToken: String? = null,
 )
 
 /** Request verifikasi OTP pendaftaran manual */
@@ -33,9 +47,25 @@ data class GoogleLoginRequest(
     @SerializedName("id_token") val idToken: String,
 )
 
-data class GoogleRegistrationVerifyRequest(
-    @SerializedName("registration_token") val registrationToken: String,
+
+
+/** Request lupa password: kirim OTP reset ke email. */
+data class ForgotPasswordRequest(
+    val email: String,
+)
+
+/** Request verifikasi OTP reset password. */
+data class PasswordResetVerifyRequest(
+    val email: String,
     val code: String,
+)
+
+/** Request menyimpan password baru setelah OTP reset diverifikasi. */
+data class PasswordResetRequest(
+    val email: String,
+    @SerializedName("reset_token") val resetToken: String,
+    val password: String,
+    @SerializedName("password_confirmation") val passwordConfirmation: String,
 )
 
 /** Request melengkapi profil peserta baru dari APK */
@@ -59,6 +89,12 @@ data class PasswordUpdateRequest(
 )
 
 /** Request pendaftaran open trip (tanpa upload KTP, NIK numerik 16 digit) */
+data class PassengerRequest(
+    val name: String,
+    val nik: String,
+    val phone: String,
+)
+
 data class CreateRegistrationRequest(
     @SerializedName("trip_package_id") val tripPackageId: Int,
     @SerializedName("participant_name") val participantName: String,
@@ -66,4 +102,6 @@ data class CreateRegistrationRequest(
     val phone: String,
     @SerializedName("emergency_name") val emergencyName: String,
     @SerializedName("emergency_phone") val emergencyPhone: String,
+    @SerializedName("pax_count") val paxCount: Int = 1,
+    val passengers: List<PassengerRequest> = emptyList(),
 )

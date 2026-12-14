@@ -7,10 +7,16 @@ import com.basecamp.app.data.remote.dto.CategoryDto
 import com.basecamp.app.data.remote.dto.CompleteProfileRequest
 import com.basecamp.app.data.remote.dto.CreateRegistrationRequest
 import com.basecamp.app.data.remote.dto.GoogleLoginRequest
+import com.basecamp.app.data.remote.dto.ForgotPasswordRequest
 import com.basecamp.app.data.remote.dto.GoogleAuthResult
-import com.basecamp.app.data.remote.dto.GoogleRegistrationVerifyRequest
-import com.basecamp.app.data.remote.dto.OtpRequest
+import com.basecamp.app.data.remote.dto.LoginOtpResendRequest
+import com.basecamp.app.data.remote.dto.LoginRequest
+import com.basecamp.app.data.remote.dto.OtpResendRequest
 import com.basecamp.app.data.remote.dto.OtpVerifyRequest
+import com.basecamp.app.data.remote.dto.PasswordResetRequest
+import com.basecamp.app.data.remote.dto.PasswordResetStartResult
+import com.basecamp.app.data.remote.dto.PasswordResetVerifyRequest
+import com.basecamp.app.data.remote.dto.PasswordResetVerifyResult
 import com.basecamp.app.data.remote.dto.PasswordUpdateRequest
 import com.basecamp.app.data.remote.dto.RegisterRequest
 import com.basecamp.app.data.remote.dto.RegistrationStartResult
@@ -30,9 +36,15 @@ import retrofit2.http.Query
 
 interface ApiService {
 
-    // --- Autentikasi OTP (User) ---
-    @POST("auth/otp/request")
-    suspend fun requestOtp(@Body body: OtpRequest): ApiEnvelope<Unit>
+    // --- Autentikasi password + OTP (User) ---
+    @POST("auth/login")
+    suspend fun login(@Body body: LoginRequest): ApiEnvelope<Unit>
+
+    @POST("auth/otp/resend")
+    suspend fun resendRegistrationOtp(@Body body: OtpResendRequest): ApiEnvelope<Unit>
+
+    @POST("auth/otp/resend")
+    suspend fun resendLoginOtp(@Body body: LoginOtpResendRequest): ApiEnvelope<Unit>
 
     @POST("auth/otp/verify")
     suspend fun verifyOtp(@Body body: OtpVerifyRequest): ApiEnvelope<AuthData>
@@ -46,10 +58,17 @@ interface ApiService {
     @POST("auth/google")
     suspend fun googleLogin(@Body body: GoogleLoginRequest): ApiEnvelope<GoogleAuthResult>
 
-    @POST("auth/google/registration/verify")
-    suspend fun verifyGoogleRegistration(
-        @Body body: GoogleRegistrationVerifyRequest,
-    ): ApiEnvelope<AuthData>
+    @POST("auth/password/forgot")
+    suspend fun forgotPassword(@Body body: ForgotPasswordRequest): ApiEnvelope<PasswordResetStartResult>
+
+    @POST("auth/password/forgot/verify")
+    suspend fun verifyPasswordResetOtp(
+        @Body body: PasswordResetVerifyRequest,
+    ): ApiEnvelope<PasswordResetVerifyResult>
+
+    @POST("auth/password/reset")
+    suspend fun resetPassword(@Body body: PasswordResetRequest): ApiEnvelope<AuthData>
+
     @GET("user")
     suspend fun profile(): ApiEnvelope<UserDto>
 

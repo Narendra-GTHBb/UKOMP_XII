@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TripRegistrationResource;
 use App\Models\TripRegistration;
+use App\Rules\Nik;
 use App\Services\RegistrationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,16 +24,21 @@ class RegistrationController extends Controller
         $validated = $request->validate([
             'trip_package_id' => ['required', 'exists:trip_packages,id'],
             'participant_name' => ['required', 'string', 'max:255'],
-            'nik' => ['required', 'regex:/^[0-9]{16}$/'],
+            'nik' => ['required', 'regex:/^[0-9]{16}$/', new Nik],
             'phone' => ['required', 'string', 'min:9', 'max:20'],
             'emergency_name' => ['required', 'string', 'max:255'],
             'emergency_phone' => ['required', 'string', 'min:9', 'max:20'],
+            'pax_count' => ['nullable', 'integer', 'min:1', 'max:'.RegistrationService::MAX_PAX],
+            'passengers' => ['nullable', 'array'],
+            'passengers.*.name' => ['required', 'string', 'max:255'],
+            'passengers.*.nik' => ['required', 'regex:/^[0-9]{16}$/', new Nik],
+            'passengers.*.phone' => ['required', 'string', 'min:9', 'max:20'],
         ], [
             'nik.regex' => 'NIK harus berupa 16 digit angka.',
         ]);
 
         $registration = $this->registrationService->createRegistration($request->user(), $validated);
-        $registration->load(['tripPackage.category', 'tripPackage.tourGuide']);
+        $registration->load(['tripPackage.category', 'tripPackage.tourGuide', 'tripPackage.images']);
 
         return response()->json([
             'success' => true,
@@ -47,9 +53,11 @@ class RegistrationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $registrations = TripRegistration::where('user_id', $request->user()->id)
-            ->with(['tripPackage.category', 'tripPackage.tourGuide', 'latestTransaction'])
+            ->with(['tripPackage.category', 'tripPackage.tourGuide', 'tripPackage.images', 'latestTransaction'])
             ->orderBy('id', 'desc')
             ->get();
+
+        $registrations->each(fn (TripRegistration $registration) => $this->registrationService->expireIfOverdue($registration));
 
         return response()->json([
             'success' => true,
@@ -70,7 +78,8 @@ class RegistrationController extends Controller
             ], 403);
         }
 
-        $registration->load(['tripPackage.category', 'tripPackage.tourGuide', 'latestTransaction']);
+        $registration->load(['tripPackage.category', 'tripPackage.tourGuide', 'tripPackage.images', 'latestTransaction']);
+        $this->registrationService->expireIfOverdue($registration);
 
         return response()->json([
             'success' => true,

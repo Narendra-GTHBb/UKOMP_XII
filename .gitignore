@@ -1,0 +1,19 @@
+# === Artefak lokal / bukan bagian proyek ===
+shots/
+artifacts/
+ts3.png
+apk/fp.xml
+_*
+
+# === Log & cache ===
+*.log
+.DS_Store
+Thumbs.db
+
+# === Kredensial (jangan pernah di-commit) ===
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+local.properties

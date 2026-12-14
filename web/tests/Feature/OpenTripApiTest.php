@@ -56,11 +56,20 @@ class OpenTripApiTest extends TestCase
 
     public function test_otp_flow_and_registration(): void
     {
-        // 1. Request OTP
-        $reqRes = $this->postJson('/api/auth/otp/request', [
+        User::create([
+            'name' => 'Peserta Baru',
             'email' => 'peserta_baru@gmail.com',
+            'password' => Hash::make('Password123!'),
+            'role' => 'user',
+            'is_active' => true,
         ]);
-        $reqRes->assertStatus(200)
+
+        // 1. Login dengan password, lalu OTP dikirim
+        $reqRes = $this->postJson('/api/auth/login', [
+            'email' => 'peserta_baru@gmail.com',
+            'password' => 'Password123!',
+        ]);
+        $reqRes->assertStatus(202)
             ->assertJson(['success' => true]);
 
         // Cek kode OTP yang tergenerate di DB
@@ -154,7 +163,7 @@ class OpenTripApiTest extends TestCase
             ->postJson('/api/registrations', [
                 'trip_package_id' => $trip->id,
                 'participant_name' => 'Peserta Satu',
-                'nik' => '3201123456780001',
+                'nik' => '3201010101900001',
                 'phone' => '08123456789',
                 'emergency_name' => 'Bapak Satu',
                 'emergency_phone' => '08123456780',
@@ -188,7 +197,7 @@ class OpenTripApiTest extends TestCase
             ->postJson('/api/registrations', [
                 'trip_package_id' => $trip->id,
                 'participant_name' => 'Peserta Dua',
-                'nik' => '3201123456780002',
+                'nik' => '3201010101900002',
                 'phone' => '123',
                 'emergency_name' => 'Ibu Dua',
                 'emergency_phone' => '123',
@@ -200,7 +209,7 @@ class OpenTripApiTest extends TestCase
             ->postJson('/api/registrations', [
                 'trip_package_id' => $trip->id,
                 'participant_name' => 'Peserta Dua',
-                'nik' => '3201123456780002',
+                'nik' => '3201010101900002',
                 'phone' => '08123456788',
                 'emergency_name' => 'Ibu Dua',
                 'emergency_phone' => '08123456787',

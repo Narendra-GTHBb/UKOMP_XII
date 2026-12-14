@@ -98,7 +98,7 @@ class AdminWebTest extends TestCase
             'user_id' => $user->id,
             'trip_package_id' => $trip->id,
             'participant_name' => 'Ahmad Zaki',
-            'nik' => '3201123456789999',
+            'nik' => '3201010101909999',
             'phone' => '0812333444',
             'emergency_name' => 'Bapak Zaki',
             'emergency_phone' => '0812333445',
@@ -111,7 +111,7 @@ class AdminWebTest extends TestCase
         $resPrint = $this->actingAs($admin)->get("/admin/trips/{$trip->id}/registrations/print");
         $resPrint->assertStatus(200)
             ->assertSee('Ahmad Zaki')
-            ->assertSee('3201123456789999')
+            ->assertSee('3201010101909999')
             ->assertSee('Manifest Peserta Perjalanan Open Trip');
     }
 
@@ -156,7 +156,7 @@ class AdminWebTest extends TestCase
             'user_id' => $user->id,
             'trip_package_id' => $trip->id,
             'participant_name' => 'Peserta',
-            'nik' => '3201123456789999',
+            'nik' => '3201010101909999',
             'phone' => '0812333444',
             'emergency_name' => 'Keluarga',
             'emergency_phone' => '0812333445',

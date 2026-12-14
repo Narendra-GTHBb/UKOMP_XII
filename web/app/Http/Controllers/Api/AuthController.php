@@ -7,13 +7,19 @@ use App\Http\Resources\UserResource;
 use App\Models\PendingGoogleRegistration;
 use App\Models\PendingRegistration;
 use App\Models\User;
+use App\Rules\IndonesianPhoneNumber;
+use App\Rules\PersonName;
 use App\Services\GoogleOAuthService;
 use App\Services\OtpService;
+use App\Services\TurnstileService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -21,19 +27,150 @@ class AuthController extends Controller
     public function __construct(
         protected OtpService $otpService,
         protected GoogleOAuthService $googleOAuthService,
+        protected TurnstileService $turnstileService,
     ) {}
 
     /**
-     * Minta kode OTP login via email.
-     * FR-AUTH-01: Respons selalu seragam.
+     * Login APK: verifikasi email + password sebelum mengirim OTP.
+     * OTP saja tidak cukup, sehingga password tidak bisa dilewati.
      */
-    public function requestOtp(Request $request): JsonResponse
+    public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'max:255'],
+            'turnstile_token' => ['nullable', 'string', 'max:2048'],
+        ], [
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'password.required' => 'Password wajib diisi.',
         ]);
 
-        $result = $this->otpService->requestOtp($validated['email']);
+        if (! $this->turnstileService->verify($validated['turnstile_token'] ?? null, $request->ip())) {
+            return $this->loginError('turnstile_token', 'Verifikasi keamanan gagal. Silakan ulangi CAPTCHA.');
+        }
+
+        $email = strtolower(trim($validated['email']));
+        $throttleKey = 'api-login-account:'.$request->ip().'|'.$email;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return response()->json([
+                'success' => false,
+                'message' => "Terlalu banyak percobaan masuk. Silakan tunggu {$seconds} detik.",
+                'errors' => ['email' => ["Terlalu banyak percobaan masuk. Silakan tunggu {$seconds} detik."]],
+            ], 429);
+        }
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            RateLimiter::hit($throttleKey, 60);
+
+            return $this->loginError('email', 'Akun dengan email ini belum terdaftar. Silakan daftar terlebih dahulu.');
+        }
+
+        if ($user->isAdmin()) {
+            return $this->loginError('email', 'Akun admin tidak bisa masuk di aplikasi pengguna.');
+        }
+
+        if (! $user->is_active) {
+            return $this->loginError('email', 'Akun Anda telah dinonaktifkan. Hubungi admin.');
+        }
+
+        if (! $user->password) {
+            return $this->loginError('password', 'Akun ini belum memiliki password. Masuk dengan Google atau atur password lewat OTP email.');
+        }
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            RateLimiter::hit($throttleKey, 60);
+
+            return $this->loginError('password', 'Password yang Anda masukkan salah.');
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        try {
+            $result = $this->otpService->requestOtp($email);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'data' => [
+                'email' => $email,
+                'verification_action' => 'login',
+            ],
+        ], 202);
+    }
+
+    private function loginError(string $field, string $message): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => $message,
+            'errors' => [$field => [$message]],
+        ], 422);
+    }
+
+    /**
+     * Kirim ulang OTP: untuk pendaftaran tertunda (token) atau login
+     * yang sudah melewati verifikasi password.
+     */
+    public function resendRegistrationOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'registration_token' => ['nullable', 'string', 'size:64', 'required_without:email'],
+            'email' => ['nullable', 'email', 'required_without:registration_token'],
+            'password' => ['nullable', 'string', 'max:255'],
+        ], [
+            'registration_token.size' => 'Token pendaftaran tidak valid.',
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $purpose = 'login';
+
+        if (! empty($validated['registration_token'])) {
+            $tokenHash = hash('sha256', $validated['registration_token']);
+
+            $pending = PendingRegistration::where('registration_token_hash', $tokenHash)
+                ->where('expires_at', '>', now())
+                ->first()
+                ?? PendingGoogleRegistration::where('registration_token_hash', $tokenHash)
+                    ->where('expires_at', '>', now())
+                    ->first();
+
+            if (! $pending) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Sesi pendaftaran sudah tidak berlaku. Silakan daftar ulang.',
+                    'errors' => ['registration_token' => ['Sesi pendaftaran sudah tidak berlaku.']],
+                ], 422);
+            }
+
+            $email = $pending->email;
+            $purpose = 'register';
+        } else {
+            $email = strtolower(trim((string) $validated['email']));
+            $user = User::where('email', $email)->first();
+
+            if (! $user || ! $user->password || ! Hash::check((string) $validated['password'], $user->password)) {
+                return $this->loginError('password', 'Email atau password tidak cocok.');
+            }
+
+            if ($user->isAdmin() || ! $user->is_active) {
+                return $this->loginError('email', 'Akun ini tidak bisa masuk di aplikasi pengguna.');
+            }
+        }
+
+        $result = $this->otpService->requestOtp($email, $purpose);
 
         return response()->json([
             'success' => true,
@@ -51,7 +188,15 @@ class AuthController extends Controller
             'code' => ['required', 'string', 'size:6'],
         ]);
 
-        $user = $this->otpService->verifyOtp($validated['email'], $validated['code']);
+        $user = $this->otpService->verifyOtp($validated['email'], $validated['code'], autoCreate: false);
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kode OTP tidak valid atau akun tidak ditemukan.',
+                'errors' => ['code' => ['Kode OTP tidak valid atau akun tidak ditemukan.']],
+            ], 422);
+        }
 
         // Cabut token lama jika ada
         $user->tokens()->delete();
@@ -74,10 +219,17 @@ class AuthController extends Controller
     public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:120'],
-            'last_name' => ['nullable', 'string', 'max:120'],
+            'first_name' => ['required', 'string', 'max:120', new PersonName],
+            'last_name' => ['nullable', 'string', 'max:120', new PersonName],
             'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'max:255',
+                'confirmed',
+                Password::min(8)->mixedCase()->numbers()->symbols(),
+            ],
+            'turnstile_token' => ['nullable', 'string', 'max:2048'],
         ], [
             'first_name.required' => 'Nama depan wajib diisi.',
             'first_name.max' => 'Nama depan terlalu panjang.',
@@ -87,8 +239,19 @@ class AuthController extends Controller
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal 8 karakter.',
             'password.max' => 'Password terlalu panjang.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung angka.',
+            'password.symbols' => 'Password harus mengandung simbol.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
+
+        if (! $this->turnstileService->verify($validated['turnstile_token'] ?? null, $request->ip())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Verifikasi keamanan gagal. Silakan ulangi CAPTCHA.',
+                'errors' => ['turnstile_token' => ['Verifikasi keamanan gagal. Silakan ulangi CAPTCHA.']],
+            ], 422);
+        }
 
         $email = strtolower(trim($validated['email']));
 
@@ -107,7 +270,7 @@ class AuthController extends Controller
         $name = trim($firstName.' '.$lastName);
 
         try {
-            $this->otpService->requestOtp($email);
+            $this->otpService->requestOtp($email, 'register');
         } catch (ValidationException $exception) {
             return response()->json([
                 'success' => false,
@@ -176,7 +339,7 @@ class AuthController extends Controller
         }
 
         try {
-            $this->otpService->verifyOtp($pending->email, $validated['code'], autoCreate: false);
+            $this->otpService->verifyOtp($pending->email, $validated['code'], autoCreate: false, purpose: 'register');
         } catch (ValidationException $exception) {
             return response()->json([
                 'success' => false,
@@ -281,128 +444,39 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $verificationAction = match (true) {
-            $user === null => 'register',
-            $user->google_id === $googleUser['google_id'] => 'login',
-            default => 'link',
-        };
-
-        $verificationEmail = $user?->email ?? $googleUser['email'];
-        PendingGoogleRegistration::where('expires_at', '<=', now())->delete();
-
-        try {
-            $this->otpService->requestOtp($verificationEmail);
-        } catch (ValidationException $exception) {
+        if ($user && $user->google_id && $user->google_id !== $googleUser['google_id']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Tidak dapat mengirim kode OTP.',
-                'errors' => $exception->errors(),
-            ], 422);
-        }
-
-        $registrationToken = bin2hex(random_bytes(32));
-        $name = trim(($googleUser['first_name'] ?? '').' '.($googleUser['last_name'] ?? ''))
-            ?: trim($googleUser['name'])
-            ?: ucwords(str_replace(['.', '_', '-'], ' ', explode('@', $verificationEmail)[0]));
-
-        PendingGoogleRegistration::updateOrCreate(
-            ['email' => $verificationEmail],
-            [
-                'google_id' => $googleUser['google_id'],
-                'name' => $name,
-                'avatar' => $googleUser['avatar'],
-                'registration_token_hash' => hash('sha256', $registrationToken),
-                'expires_at' => now()->addMinutes(10),
-            ],
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => match ($verificationAction) {
-                'register' => 'Kode OTP telah dikirim untuk menyelesaikan pendaftaran.',
-                'link' => 'Kode OTP telah dikirim untuk mengonfirmasi pembaruan tautan Google.',
-                default => 'Kode OTP telah dikirim untuk mengonfirmasi login Google.',
-            },
-            'data' => [
-                'registration_required' => true,
-                'verification_action' => $verificationAction,
-                'email' => $verificationEmail,
-                'registration_token' => $registrationToken,
-            ],
-        ], 202);
-    }
-
-    /**
-     * Verify the email OTP and complete the pending Google authentication.
-     */
-    public function verifyGoogleRegistration(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'registration_token' => ['required', 'string', 'size:64'],
-            'code' => ['required', 'string', 'size:6'],
-        ]);
-
-        $pending = PendingGoogleRegistration::where(
-            'registration_token_hash',
-            hash('sha256', $validated['registration_token']),
-        )->where('expires_at', '>', now())->first();
-
-        if (! $pending) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Sesi pendaftaran Google kedaluwarsa. Mulai lagi dengan Google.',
-            ], 401);
-        }
-
-        $existingUser = User::where('email', $pending->email)->first();
-        if ($existingUser && ($existingUser->isAdmin() || ! $existingUser->is_active)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun ini tidak dapat digunakan untuk mendaftar sebagai peserta.',
-            ], 403);
-        }
-
-        $googleOwner = User::where('google_id', $pending->google_id)->first();
-        if ($googleOwner && $googleOwner->email !== $pending->email) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun Google ini sudah terhubung ke akun lain.',
+                'message' => 'Email ini sudah terhubung ke akun Google lain.',
             ], 409);
         }
 
-        try {
-            $this->otpService->verifyOtp($pending->email, $validated['code'], autoCreate: false);
-        } catch (ValidationException $exception) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Verifikasi OTP gagal.',
-                'errors' => $exception->errors(),
-            ], 422);
-        }
+        $isNewUser = $user === null;
+        $name = trim(($googleUser['first_name'] ?? '').' '.($googleUser['last_name'] ?? ''))
+            ?: trim($googleUser['name'])
+            ?: ucwords(str_replace(['.', '_', '-'], ' ', explode('@', $googleUser['email'])[0]));
 
-        $user = DB::transaction(function () use ($pending) {
-            $user = User::where('email', $pending->email)->lockForUpdate()->first();
+        $user = DB::transaction(function () use ($googleUser, $name) {
+            $user = User::where('email', $googleUser['email'])->lockForUpdate()->first();
 
             if (! $user) {
-                $user = User::create([
-                    'name' => $pending->name,
-                    'email' => $pending->email,
-                    'google_id' => $pending->google_id,
-                    'avatar' => $pending->avatar,
+                return User::create([
+                    'name' => $name,
+                    'email' => $googleUser['email'],
+                    'google_id' => $googleUser['google_id'],
+                    'avatar' => $googleUser['avatar'],
                     'password' => null,
                     'role' => 'user',
                     'is_active' => true,
                     'profile_completed_at' => null,
                     'terms_accepted_at' => null,
                 ]);
-            } elseif ($user->google_id !== $pending->google_id) {
-                $user->update([
-                    'google_id' => $pending->google_id,
-                    'avatar' => $user->avatar ?? $pending->avatar,
-                ]);
             }
 
-            $pending->delete();
+            $user->update([
+                'google_id' => $googleUser['google_id'],
+                'avatar' => $user->avatar ?? $googleUser['avatar'],
+            ]);
 
             return $user;
         });
@@ -412,12 +486,14 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Verifikasi Google berhasil.',
+            'message' => $isNewUser
+                ? 'Pendaftaran dengan Google berhasil. Lengkapi profil untuk mulai menjelajah.'
+                : 'Login dengan Google berhasil.',
             'data' => [
                 'user' => new UserResource($user),
                 'token' => $token,
             ],
-        ], 201);
+        ], $isNewUser ? 201 : 200);
     }
 
     /**
@@ -440,13 +516,15 @@ class AuthController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'name' => ['required', 'string', 'max:255', new PersonName],
+            'phone' => ['nullable', 'string', 'max:20', new IndonesianPhoneNumber],
         ]);
 
         $user->update([
-            'name' => $validated['name'],
-            'phone' => array_key_exists('phone', $validated) ? $validated['phone'] : $user->phone,
+            'name' => trim($validated['name']),
+            'phone' => array_key_exists('phone', $validated)
+                ? IndonesianPhoneNumber::normalize($validated['phone'])
+                : $user->phone,
         ]);
 
         return response()->json([
@@ -462,18 +540,16 @@ class AuthController extends Controller
     public function completeProfile(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:120'],
-            'last_name' => ['nullable', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'min:9', 'max:20', 'regex:/^[0-9+()\-\s]+$/'],
+            'first_name' => ['required', 'string', 'max:120', new PersonName],
+            'last_name' => ['nullable', 'string', 'max:120', new PersonName],
+            'phone' => ['required', 'string', 'max:20', new IndonesianPhoneNumber],
             'terms_accepted' => ['accepted'],
         ], [
             'first_name.required' => 'Nama depan wajib diisi.',
             'first_name.max' => 'Nama depan terlalu panjang.',
             'last_name.max' => 'Nama belakang terlalu panjang.',
             'phone.required' => 'Nomor WhatsApp wajib diisi.',
-            'phone.min' => 'Nomor WhatsApp terlalu pendek.',
             'phone.max' => 'Nomor WhatsApp terlalu panjang.',
-            'phone.regex' => 'Format nomor WhatsApp tidak valid.',
             'terms_accepted.accepted' => 'Anda perlu menyetujui ketentuan dan kebijakan data.',
         ]);
 
@@ -484,7 +560,7 @@ class AuthController extends Controller
         $user = $request->user();
         $user->update([
             'name' => $name,
-            'phone' => trim($validated['phone']),
+            'phone' => IndonesianPhoneNumber::normalize($validated['phone']),
             'profile_completed_at' => $user->profile_completed_at ?? now(),
             'terms_accepted_at' => $user->terms_accepted_at ?? now(),
         ]);
@@ -493,6 +569,168 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Profil berhasil dilengkapi. Selamat menjelajah!',
             'data' => new UserResource($user->fresh()),
+        ]);
+    }
+
+    /**
+     * Lupa password: kirim OTP reset ke email akun.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ], [
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Email tidak terdaftar.',
+                'errors' => ['email' => ['Email tidak terdaftar.']],
+            ], 422);
+        }
+
+        if ($user->isAdmin() || ! $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun ini tidak dapat menggunakan fitur lupa password.',
+            ], 403);
+        }
+
+        try {
+            $result = $this->otpService->requestOtp($email, 'password_reset');
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'data' => ['email' => $email],
+        ]);
+    }
+
+    /**
+     * Verifikasi OTP reset dan keluarkan token sekali pakai untuk membuat password baru.
+     */
+    public function verifyPasswordResetOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'code' => ['required', 'string', 'size:6'],
+        ], [
+            'code.required' => 'Kode OTP wajib diisi.',
+            'code.size' => 'Kode OTP harus berupa 6 digit angka.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user || $user->isAdmin() || ! $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun ini tidak dapat menggunakan fitur lupa password.',
+            ], 403);
+        }
+
+        try {
+            $this->otpService->verifyOtp($email, $validated['code'], autoCreate: false, purpose: 'password_reset');
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+            ], 422);
+        }
+
+        $resetToken = bin2hex(random_bytes(32));
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $email],
+            [
+                'token' => Hash::make($resetToken),
+                'created_at' => now(),
+            ],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kode OTP benar. Silakan buat password baru.',
+            'data' => [
+                'email' => $email,
+                'reset_token' => $resetToken,
+            ],
+        ]);
+    }
+
+    /**
+     * Simpan password baru setelah OTP reset diverifikasi, lalu langsung login.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'reset_token' => ['required', 'string', 'size:64'],
+            'password' => [
+                'required',
+                'string',
+                'max:255',
+                'confirmed',
+                Password::min(8)->mixedCase()->numbers()->symbols(),
+            ],
+        ], [
+            'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung angka.',
+            'password.symbols' => 'Password harus mengandung simbol.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (
+            ! $record
+            || ! Hash::check($validated['reset_token'], $record->token)
+            || Carbon::parse($record->created_at)->addMinutes(10)->isPast()
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sesi reset password sudah tidak berlaku. Minta kode OTP baru.',
+            ], 422);
+        }
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user || $user->isAdmin() || ! $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun ini tidak dapat menggunakan fitur lupa password.',
+            ], 403);
+        }
+
+        $user->update(['password' => $validated['password']]);
+        $user->tokens()->delete();
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        $token = $user->createToken('android-password-reset', [$user->role])->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password berhasil dibuat. Anda sudah masuk ke aplikasi.',
+            'data' => [
+                'user' => new UserResource($user->fresh()),
+                'token' => $token,
+            ],
         ]);
     }
 
@@ -516,7 +754,17 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'code' => ['required', 'string', 'size:6'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'max:255',
+                'confirmed',
+                Password::min(8)->mixedCase()->numbers()->symbols(),
+            ],
+        ], [
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung angka.',
+            'password.symbols' => 'Password harus mengandung simbol.',
         ]);
 
         $user = $request->user();

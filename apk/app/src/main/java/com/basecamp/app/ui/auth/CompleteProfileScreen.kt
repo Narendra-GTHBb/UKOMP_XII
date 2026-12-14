@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.basecamp.app.data.remote.dto.UserDto
 import com.basecamp.app.ui.theme.OceanOutlineVariant
+import com.basecamp.app.util.Validators
 import com.basecamp.app.ui.theme.OceanPrimary
 import com.basecamp.app.ui.theme.OceanSurface
 import com.basecamp.app.ui.theme.OceanSurfaceContainer
@@ -82,10 +83,10 @@ fun CompleteProfileScreen(
     var termsAccepted by remember(user?.id) {
         mutableStateOf(user?.termsAccepted == true)
     }
-    val phoneValid = phone.trim().let { value ->
-        value.length in 9..20 && value.matches(Regex("^[0-9+()\\-\\s]+$"))
-    }
-    val canSubmit = firstName.isNotBlank() && phoneValid && termsAccepted
+    val firstNameValid = Validators.isValidPersonName(firstName)
+    val lastNameValid = lastName.isBlank() || Validators.isValidPersonName(lastName)
+    val phoneValid = Validators.isValidIndonesianPhone(phone)
+    val canSubmit = firstNameValid && lastNameValid && phoneValid && termsAccepted
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(error) {
@@ -191,6 +192,11 @@ fun CompleteProfileScreen(
                         onValueChange = { if (it.length <= 120) firstName = it },
                         enabled = !loading,
                         placeholder = "Nama depan",
+                        supportingText = if (firstName.isNotBlank() && !firstNameValid) {
+                            "Hanya huruf, minimal 2 karakter, tanpa angka."
+                        } else {
+                            null
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     AuthField(
@@ -199,6 +205,11 @@ fun CompleteProfileScreen(
                         onValueChange = { if (it.length <= 120) lastName = it },
                         enabled = !loading,
                         placeholder = "Opsional",
+                        supportingText = if (lastName.isNotBlank() && !lastNameValid) {
+                            "Hanya huruf, minimal 2 karakter, tanpa angka."
+                        } else {
+                            null
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -267,7 +278,7 @@ fun CompleteProfileScreen(
                     placeholder = "08xxxxxxxxxx",
                     leadingIcon = Icons.Filled.Phone,
                     supportingText = if (phone.isNotBlank() && !phoneValid) {
-                        "Nomor WhatsApp belum valid. Gunakan 9–20 digit."
+                        "Gunakan format 08xxxxxxxxxx atau +628xxxxxxxxxx."
                     } else {
                         "Dipakai untuk konfirmasi trip dan informasi penting."
                     },

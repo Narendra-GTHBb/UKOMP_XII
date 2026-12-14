@@ -14,16 +14,19 @@ use Illuminate\Support\Facades\Route;
 */
 
 // ==========================================
-// 🔓 PUBLIC ENDPOINTS (Tanpa Autentikasi)
+// PUBLIC ENDPOINTS (Tanpa Autentikasi)
 // ==========================================
 
-// Autentikasi OTP User
-Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware('throttle:otp-request');
+// Autentikasi User: login wajib password, lalu OTP sebagai faktor kedua.
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
 Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:otp-verify');
+Route::post('/auth/otp/resend', [AuthController::class, 'resendRegistrationOtp'])->middleware('throttle:otp-request');
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:otp-request');
 Route::post('/auth/register/verify', [AuthController::class, 'verifyRegistration'])->middleware('throttle:otp-verify');
 Route::post('/auth/google', [AuthController::class, 'google'])->middleware('throttle:otp-request');
-Route::post('/auth/google/registration/verify', [AuthController::class, 'verifyGoogleRegistration'])->middleware('throttle:otp-verify');
+Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:otp-request');
+Route::post('/auth/password/forgot/verify', [AuthController::class, 'verifyPasswordResetOtp'])->middleware('throttle:otp-verify');
+Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:api-login');
 
 // Katalog Trip & Kategori
 Route::get('/trips', [TripController::class, 'index']);
@@ -34,9 +37,9 @@ Route::get('/categories', [TripController::class, 'categories']);
 Route::post('/payment/callback', [PaymentController::class, 'callback']);
 
 // ==========================================
-// 🔐 PROTECTED ENDPOINTS (auth:sanctum)
+// PROTECTED ENDPOINTS (auth:sanctum)
 // ==========================================
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
     // Auth & Profil
     Route::get('/user', [AuthController::class, 'user']);
     Route::post('/profile/complete', [AuthController::class, 'completeProfile']);

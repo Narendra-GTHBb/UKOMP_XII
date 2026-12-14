@@ -48,12 +48,34 @@
                 </span>
                 <div>
                     <h2 class="text-lg font-extrabold text-slate-900">Data peserta</h2>
-                    <p class="mt-1 text-sm text-slate-500">Satu formulir berlaku untuk satu peserta.</p>
+                    <p class="mt-1 text-sm text-slate-500">Pilih jumlah peserta, lalu isi identitas setiap peserta.</p>
                 </div>
             </div>
 
             <form action="{{ route('user.trip.register.post', $trip->slug) }}" method="POST" class="space-y-5">
                 @csrf
+
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <label for="pax_count" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Jumlah peserta</label>
+                    <select name="pax_count" id="pax_count" required
+                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 focus:border-[#005da6] focus:outline-none focus:ring-2 focus:ring-[#005da6]/15">
+                        @for($i = 1; $i <= min(6, $availableSlots); $i++)
+                            <option value="{{ $i }}" {{ (int) old('pax_count', 1) === $i ? 'selected' : '' }}>
+                                {{ $i }} peserta{{ $i > 1 ? ' ('.$i.' kursi)' : '' }}
+                            </option>
+                        @endfor
+                    </select>
+                    <p class="mt-1.5 text-xs text-slate-500">
+                        Sisa kuota: <strong>{{ $availableSlots }} kursi</strong>. Satu pembayaran untuk seluruh peserta.
+                    </p>
+                    @error('pax_count') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="rounded-xl border border-sky-100 bg-sky-50/60 p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#005da6]">Peserta 1 (utama)</p>
+                    <p class="mt-1 text-xs text-slate-500">Data peserta utama sekaligus menjadi kontak pemesan.</p>
+                </div>
+
                 <div>
                     <label for="participant_name" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Nama lengkap peserta</label>
                     <input type="text" name="participant_name" id="participant_name" value="{{ old('participant_name', Auth::user()->name) }}" required maxlength="255" autocomplete="name"
@@ -119,6 +141,9 @@
                     </div>
                 </div>
 
+                <div id="additional_passengers" class="space-y-5"></div>
+                @error('passengers') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+
                 <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900">
                     <span class="material-symbols-outlined text-lg text-amber-700">schedule</span>
                     <p>Setelah reservasi dibuat, pembayaran perlu diselesaikan dalam <strong>60 menit</strong>. Status dan langkah pembayaran tersedia di halaman detail reservasi.</p>
@@ -180,10 +205,14 @@
                     <div class="mt-5 border-t border-slate-100 pt-4">
                         <div class="flex items-end justify-between gap-3">
                             <div>
-                                <p class="text-xs font-bold text-slate-500">1 peserta</p>
-                                <p class="mt-1 text-xs text-slate-400">Harga per peserta</p>
+                                <p class="text-xs font-bold text-slate-500"><span id="pax_label">1 peserta</span></p>
+                                <p class="mt-1 text-xs text-slate-400">Harga per peserta: Rp {{ number_format($trip->price, 0, ',', '.') }}</p>
                             </div>
-                            <p class="text-xl font-extrabold text-[#005da6]">Rp {{ number_format($trip->price, 0, ',', '.') }}</p>
+                            <p class="text-xl font-extrabold text-[#005da6]" id="total_price">Rp {{ number_format($trip->price, 0, ',', '.') }}</p>
+                        </div>
+                        <div class="mt-3 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                            <span class="font-semibold text-slate-600">Total pembayaran</span>
+                            <span class="font-extrabold text-[#005da6]" id="total_price_duplicate">Rp {{ number_format($trip->price, 0, ',', '.') }}</span>
                         </div>
                         <div class="mt-3 flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-xs">
                             <span class="font-semibold text-slate-600">Sisa kuota</span>
@@ -201,3 +230,80 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const price = {{ (int) $trip->price }};
+        const oldPassengers = @json(old('passengers', []));
+        const select = document.getElementById('pax_count');
+        const container = document.getElementById('additional_passengers');
+        if (!select || !container) return;
+
+        const rupiah = (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
+        const escapeHtml = (value) => String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+
+        function updateSummary(count) {
+            const total = price * count;
+            document.getElementById('pax_label').textContent = count + ' peserta';
+            document.getElementById('total_price').textContent = rupiah(total);
+            document.getElementById('total_price_duplicate').textContent = rupiah(total);
+        }
+
+        function render(count) {
+            const typed = {};
+            container.querySelectorAll('[data-field]').forEach((input) => {
+                typed[input.dataset.index + ':' + input.dataset.field] = input.value;
+            });
+
+            container.innerHTML = '';
+
+            for (let number = 2; number <= count; number++) {
+                const index = number - 2;
+                const saved = oldPassengers[index] || {};
+                const name = typed[index + ':name'] ?? saved.name ?? '';
+                const nik = typed[index + ':nik'] ?? saved.nik ?? '';
+                const phone = typed[index + ':phone'] ?? saved.phone ?? '';
+
+                const card = document.createElement('div');
+                card.className = 'space-y-4 rounded-xl border border-slate-200 bg-white p-4';
+                card.innerHTML = `
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#005da6]">Peserta ${number}</p>
+                    <div>
+                        <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Nama lengkap</label>
+                        <input type="text" name="passengers[${index}][name]" value="${escapeHtml(name)}" required maxlength="255"
+                               data-index="${index}" data-field="name"
+                               class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 focus:border-[#005da6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005da6]/15">
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">NIK (16 digit)</label>
+                            <input type="text" name="passengers[${index}][nik]" value="${escapeHtml(nik)}" required minlength="16" maxlength="16"
+                                   pattern="[0-9]{16}" inputmode="numeric"
+                                   data-index="${index}" data-field="nik"
+                                   class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm tracking-wider text-slate-800 focus:border-[#005da6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005da6]/15">
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Nomor HP</label>
+                            <input type="tel" name="passengers[${index}][phone]" value="${escapeHtml(phone)}" required minlength="9" maxlength="20"
+                                   inputmode="tel"
+                                   data-index="${index}" data-field="phone"
+                                   class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 focus:border-[#005da6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005da6]/15">
+                        </div>
+                    </div>`;
+                container.appendChild(card);
+            }
+
+            updateSummary(count);
+        }
+
+        select.addEventListener('change', () => render(parseInt(select.value || '1', 10)));
+        render(parseInt(select.value || '1', 10));
+    })();
+</script>
+@endpush

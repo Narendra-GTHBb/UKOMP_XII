@@ -1,4 +1,4 @@
-package com.basecamp.app.ui.catalog
+﻿package com.basecamp.app.ui.catalog
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -86,10 +88,13 @@ private data class ServiceItem(
     val showAllTrips: Boolean = false,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogScreen(
     state: CatalogUiState,
     userName: String,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onProfileClick: () -> Unit,
     onCategorySelected: (Int?) -> Unit,
     onSearchChange: (String) -> Unit,
@@ -114,237 +119,271 @@ fun CatalogScreen(
         ServiceItem("Trip Weekend", Icons.Filled.Luggage),
     )
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = OceanPrimary,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("OT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Jelajahi",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = OceanTextPrimary,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        searchFocusRequester.requestFocus()
-                        keyboardController?.show()
-                    }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Cari")
-                    }
-                    Surface(
-                        color = OceanPrimary,
-                        shape = CircleShape,
-                        modifier = Modifier.size(34.dp),
-                        onClick = onProfileClick,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Person, contentDescription = "Profil", tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text("Pagi, $greetingName", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
-                    Text("Mulai petualanganmu hari ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(OceanSurfaceContainerLow), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Notifications, contentDescription = "Notifikasi", modifier = Modifier.size(22.dp), tint = OceanTextPrimary)
-                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(7.dp).clip(CircleShape).background(Color(0xFFBA1A1A)))
-                }
-            }
-
-            OutlinedTextField(
-                value = state.search,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Cari trip, destinasi, atau aktivitas...", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.outline) },
-                trailingIcon = {
-                    IconButton(onClick = onSearchSubmit) {
-                        Icon(Icons.Filled.Tune, contentDescription = "Filter", tint = OceanPrimary)
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = Color.Transparent,
-                    focusedBorderColor = OceanPrimary,
-                    unfocusedContainerColor = OceanSurfaceContainerLow,
-                    focusedContainerColor = Color.White,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp)
-                    .height(52.dp)
-                    .focusRequester(searchFocusRequester),
-            )
-        }
-
-        item {
-            PromoCarousel(trips = state.trips, onTripClick = onTripClick)
-        }
-
-        item {
-            Column(modifier = Modifier.padding(top = 16.dp)) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(services) { service ->
-                        val matchingCategory = state.categories.firstOrNull { category ->
-                            service.categoryKeywords.any { keyword ->
-                                category.name.contains(keyword, ignoreCase = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Jelajahi",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = OceanTextPrimary,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            searchFocusRequester.requestFocus()
+                            keyboardController?.show()
+                        }) {
+                            Icon(Icons.Filled.Search, contentDescription = "Cari")
+                        }
+                        Surface(
+                            color = OceanPrimary,
+                            shape = CircleShape,
+                            modifier = Modifier.size(34.dp),
+                            onClick = onProfileClick,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Person, contentDescription = "Profil", tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
-                        val isSelectable = service.showAllTrips || matchingCategory != null
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .width(72.dp)
-                                .then(
-                                    if (isSelectable) {
-                                        Modifier.clickable {
-                                            if (service.showAllTrips) {
-                                                onCategorySelected(null)
-                                            } else {
-                                                matchingCategory?.let { onCategorySelected(it.id) }
-                                            }
-                                        }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                        ) {
-                            Surface(color = Color.White, shape = RoundedCornerShape(14.dp), shadowElevation = 1.dp, modifier = Modifier.size(56.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(service.icon, contentDescription = service.label, tint = when (service.label) {
-                                        "Pantai" -> Color(0xFF006688)
-                                        "Gunung" -> OceanPrimary
-                                        else -> OceanTextPrimary
-                                    }, modifier = Modifier.size(24.dp))
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text("Pagi, $greetingName", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
+                        Text("Mulai petualanganmu hari ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(OceanSurfaceContainerLow), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Notifications, contentDescription = "Notifikasi", modifier = Modifier.size(22.dp), tint = OceanTextPrimary)
+                        Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(7.dp).clip(CircleShape).background(Color(0xFFBA1A1A)))
+                    }
+                }
+
+                OutlinedTextField(
+                    value = state.search,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Cari trip, destinasi, atau aktivitas...", fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.outline) },
+                    trailingIcon = {
+                        IconButton(onClick = onSearchSubmit) {
+                            Icon(Icons.Filled.Tune, contentDescription = "Filter", tint = OceanPrimary)
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = OceanPrimary,
+                        unfocusedContainerColor = OceanSurfaceContainerLow,
+                        focusedContainerColor = Color.White,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 12.dp)
+                        .height(52.dp)
+                        .focusRequester(searchFocusRequester),
+                )
+            }
+
+            item {
+                PromoCarousel(trips = state.trips, onTripClick = onTripClick)
+            }
+
+            item {
+                Column(modifier = Modifier.padding(top = 16.dp)) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(services) { service ->
+                            val matchingCategory = state.categories.firstOrNull { category ->
+                                service.categoryKeywords.any { keyword ->
+                                    category.name.contains(keyword, ignoreCase = true)
                                 }
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Text(service.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val isSelectable = service.showAllTrips || matchingCategory != null
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .then(
+                                        if (isSelectable) {
+                                            Modifier.clickable {
+                                                if (service.showAllTrips) {
+                                                    onCategorySelected(null)
+                                                } else {
+                                                    matchingCategory?.let { onCategorySelected(it.id) }
+                                                }
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
+                                Surface(color = Color.White, shape = RoundedCornerShape(14.dp), shadowElevation = 1.dp, modifier = Modifier.size(56.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(service.icon, contentDescription = service.label, tint = when (service.label) {
+                                            "Pantai" -> Color(0xFF006688)
+                                            "Gunung" -> OceanPrimary
+                                            else -> OceanTextPrimary
+                                        }, modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(service.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 14.dp),
-            ) {
-                item {
-                    CategoryChip("Semua", state.selectedCategoryId == null) { onCategorySelected(null) }
-                }
-                items(state.categories) { category ->
-                    CategoryChip(category.name, state.selectedCategoryId == category.id) { onCategorySelected(category.id) }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 14.dp),
+                ) {
+                    item {
+                        CategoryChip("Semua", state.selectedCategoryId == null) { onCategorySelected(null) }
+                    }
+                    items(state.categories) { category ->
+                        CategoryChip(category.name, state.selectedCategoryId == category.id) { onCategorySelected(category.id) }
+                    }
                 }
             }
-        }
 
-        item {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            selectedCategoryName?.let { "Trip kategori $it" } ?: "Trip Terpopuler",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = OceanTextPrimary,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(OceanPrimary))
+                    }
                     Text(
-                        selectedCategoryName?.let { "Trip kategori $it" } ?: "Trip Terpopuler",
-                        style = MaterialTheme.typography.titleLarge,
+                        "Lihat Semua",
+                        color = OceanPrimary,
                         fontWeight = FontWeight.Bold,
-                        color = OceanTextPrimary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable { onCategorySelected(null) },
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(OceanPrimary))
                 }
-                Text(
-                    "Lihat Semua",
-                    color = OceanPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    modifier = Modifier.clickable { onCategorySelected(null) },
-                )
             }
-        }
 
-        item {
-            when {
-                state.loading -> LoadingBox(Modifier.fillMaxWidth().height(220.dp))
-                state.error != null -> ErrorBox(message = state.error, onRetry = onRetry, modifier = Modifier.fillMaxWidth().height(220.dp))
-                state.trips.isEmpty() -> MessageState(
-                    title = selectedCategoryName?.let { "Belum ada trip di kategori $it" } ?: "Belum Ada Open Trip",
-                    message = if (selectedCategoryName != null) {
-                        "Coba kategori lain atau tampilkan semua trip."
-                    } else {
-                        "Coba kata kunci atau kategori lain."
-                    },
-                    actionLabel = if (selectedCategoryName != null) "Lihat semua trip" else null,
-                    onAction = if (selectedCategoryName != null) {
-                        { onCategorySelected(null) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                )
-                else -> {
-                    val popular = state.trips.take(4)
-                    Row(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        popular.take(2).forEach { trip ->
-                            Box(modifier = Modifier.weight(1f)) { PopularTripCard(trip, onTripClick) }
+            item {
+                when {
+                    state.loading -> LoadingBox(Modifier.fillMaxWidth().height(220.dp))
+                    state.error != null -> ErrorBox(message = state.error, onRetry = onRetry, modifier = Modifier.fillMaxWidth().height(220.dp))
+                    state.trips.isEmpty() -> MessageState(
+                        title = selectedCategoryName?.let { "Belum ada trip di kategori $it" } ?: "Belum Ada Open Trip",
+                        message = if (selectedCategoryName != null) {
+                            "Coba kategori lain atau tampilkan semua trip."
+                        } else {
+                            "Coba kata kunci atau kategori lain."
+                        },
+                        actionLabel = if (selectedCategoryName != null) "Lihat semua trip" else null,
+                        onAction = if (selectedCategoryName != null) {
+                            { onCategorySelected(null) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                    )
+                    else -> {
+                        val popular = state.trips.take(4)
+                        Row(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            popular.take(2).forEach { trip ->
+                                Box(modifier = Modifier.weight(1f)) { PopularTripCard(trip, onTripClick) }
+                            }
+                            if (popular.size == 1) Spacer(Modifier.weight(1f))
                         }
-                        if (popular.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        if (state.trips.isNotEmpty()) {
-            item {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("Trip Akhir Pekan Singkat", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
-                        Text("Liburan efisien tanpa pergi cuti kerja", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
-            item {
-                val trip = state.trips.first()
-                WeekendTripCard(trip = trip, onClick = { onTripClick(trip.id) })
+            if (state.trips.isNotEmpty()) {
+                item {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("Trip Akhir Pekan Singkat", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
+                            Text("Liburan efisien tanpa pergi cuti kerja", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                item {
+                    val trip = state.trips.first()
+                    WeekendTripCard(trip = trip, onClick = { onTripClick(trip.id) })
+                }
+
+                // Daftar lengkap: memastikan trip baru (termasuk hasil duplikasi
+                // batch) tetap bisa ditemukan walau tanggalnya paling akhir.
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 22.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Semua Open Trip",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = OceanTextPrimary,
+                        )
+                        Text(
+                            "${state.trips.size} paket",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                items(state.trips.chunked(2)) { rowTrips ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        rowTrips.forEach { trip ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                PopularTripCard(trip, onTripClick)
+                            }
+                        }
+                        if (rowTrips.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+
+                item { Spacer(Modifier.height(8.dp)) }
             }
         }
     }

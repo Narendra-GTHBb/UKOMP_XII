@@ -2,10 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\OtpCode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -14,20 +12,26 @@ class GoogleLoginApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_google_login_requires_otp_for_an_already_linked_account(): void
+    private function fakeGoogle(array $claims = []): void
     {
         config(['services.google.client_id' => 'tripwise-web-client']);
-        Mail::fake();
+
         Http::fake([
-            'oauth2.googleapis.com/tokeninfo*' => Http::response([
+            'oauth2.googleapis.com/tokeninfo*' => Http::response(array_merge([
                 'aud' => 'tripwise-web-client',
                 'iss' => 'https://accounts.google.com',
                 'exp' => (string) now()->addMinutes(5)->timestamp,
                 'email_verified' => 'true',
                 'email' => 'rina@example.com',
                 'sub' => 'google-user-123',
-            ]),
+            ], $claims)),
         ]);
+    }
+
+    public function test_google_login_for_an_already_linked_account_does_not_need_otp(): void
+    {
+        $this->fakeGoogle();
+        Mail::fake();
 
         $user = User::create([
             'name' => 'Rina',
@@ -40,41 +44,19 @@ class GoogleLoginApiTest extends TestCase
 
         $response = $this->postJson('/api/auth/google', ['id_token' => 'valid-google-id-token']);
 
-        $response->assertStatus(202)
+        $response->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.registration_required', true)
-            ->assertJsonPath('data.verification_action', 'login')
-            ->assertJsonPath('data.email', 'rina@example.com');
-
-        $this->assertDatabaseHas('pending_google_registrations', ['email' => 'rina@example.com']);
-        $otp = OtpCode::where('email', 'rina@example.com')->latest('id')->firstOrFail();
-        $otp->update(['code_hash' => Hash::make('123456')]);
-
-        $verifyResponse = $this->postJson('/api/auth/google/registration/verify', [
-            'registration_token' => $response->json('data.registration_token'),
-            'code' => '123456',
-        ]);
-        $verifyResponse->assertCreated()
             ->assertJsonPath('data.user.email', 'rina@example.com');
 
-        $this->assertNotEmpty($verifyResponse->json('data.token'));
+        $this->assertNotEmpty($response->json('data.token'));
         $this->assertSame('google-user-123', $user->fresh()->google_id);
+        Mail::assertNothingSent();
     }
 
-    public function test_google_login_requires_otp_before_linking_an_existing_email(): void
+    public function test_google_login_links_an_existing_email_without_otp(): void
     {
-        config(['services.google.client_id' => 'tripwise-web-client']);
+        $this->fakeGoogle();
         Mail::fake();
-        Http::fake([
-            'oauth2.googleapis.com/tokeninfo*' => Http::response([
-                'aud' => 'tripwise-web-client',
-                'iss' => 'https://accounts.google.com',
-                'exp' => (string) now()->addMinutes(5)->timestamp,
-                'email_verified' => 'true',
-                'email' => 'rina@example.com',
-                'sub' => 'google-user-123',
-            ]),
-        ]);
 
         $user = User::create([
             'name' => 'Rina',
@@ -84,35 +66,41 @@ class GoogleLoginApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->postJson('/api/auth/google', ['id_token' => 'valid-google-id-token']);
-        $response->assertStatus(202)
-            ->assertJsonPath('data.verification_action', 'link');
-        $this->assertNull($user->fresh()->google_id);
-
-        $otp = OtpCode::where('email', 'rina@example.com')->latest('id')->firstOrFail();
-        $otp->update(['code_hash' => Hash::make('123456')]);
-
-        $this->postJson('/api/auth/google/registration/verify', [
-            'registration_token' => $response->json('data.registration_token'),
-            'code' => '123456',
-        ])->assertCreated();
+        $this->postJson('/api/auth/google', ['id_token' => 'valid-google-id-token'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
 
         $this->assertSame('google-user-123', $user->fresh()->google_id);
+        Mail::assertNothingSent();
+    }
+
+    public function test_google_registration_creates_the_account_without_otp(): void
+    {
+        $this->fakeGoogle([
+            'email' => 'new-user@example.com',
+            'sub' => 'new-google-user',
+            'name' => 'New Google User',
+        ]);
+        Mail::fake();
+
+        $response = $this->postJson('/api/auth/google', ['id_token' => 'valid-token-for-new-user']);
+
+        $response->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.email', 'new-user@example.com');
+
+        $user = User::where('email', 'new-user@example.com')->first();
+        $this->assertNotNull($user);
+        $this->assertSame('new-google-user', $user->google_id);
+        $this->assertSame('New Google User', $user->name);
+        $this->assertNull($user->profile_completed_at);
+        $this->assertNotEmpty($response->json('data.token'));
+        Mail::assertNothingSent();
     }
 
     public function test_google_login_rejects_token_for_another_client(): void
     {
-        config(['services.google.client_id' => 'tripwise-web-client']);
-        Http::fake([
-            'oauth2.googleapis.com/tokeninfo*' => Http::response([
-                'aud' => 'another-client',
-                'iss' => 'https://accounts.google.com',
-                'exp' => (string) now()->addMinutes(5)->timestamp,
-                'email_verified' => 'true',
-                'email' => 'rina@example.com',
-                'sub' => 'google-user-123',
-            ]),
-        ]);
+        $this->fakeGoogle(['aud' => 'another-client']);
 
         $this->postJson('/api/auth/google', ['id_token' => 'wrong-audience-token'])
             ->assertUnauthorized()
@@ -151,16 +139,9 @@ class GoogleLoginApiTest extends TestCase
 
     public function test_google_login_rejects_admin_accounts(): void
     {
-        config(['services.google.client_id' => 'tripwise-web-client']);
-        Http::fake([
-            'oauth2.googleapis.com/tokeninfo*' => Http::response([
-                'aud' => 'tripwise-web-client',
-                'iss' => 'https://accounts.google.com',
-                'exp' => (string) now()->addMinutes(5)->timestamp,
-                'email_verified' => 'true',
-                'email' => 'admin@example.com',
-                'sub' => 'google-admin-123',
-            ]),
+        $this->fakeGoogle([
+            'email' => 'admin@example.com',
+            'sub' => 'google-admin-123',
         ]);
         User::create([
             'name' => 'Admin',
@@ -174,63 +155,11 @@ class GoogleLoginApiTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_google_registration_requires_email_otp_before_creating_account(): void
+    public function test_google_login_rejects_email_linked_to_another_google_account(): void
     {
-        config(['services.google.client_id' => 'tripwise-web-client']);
-        Mail::fake();
-        Http::fake([
-            'oauth2.googleapis.com/tokeninfo*' => Http::response([
-                'aud' => 'tripwise-web-client',
-                'iss' => 'https://accounts.google.com',
-                'exp' => (string) now()->addMinutes(5)->timestamp,
-                'email_verified' => 'true',
-                'email' => 'new-user@example.com',
-                'sub' => 'new-google-user',
-                'name' => 'New Google User',
-            ]),
-        ]);
-
-        $response = $this->postJson('/api/auth/google', ['id_token' => 'valid-token-for-new-user']);
-        $response->assertStatus(202)
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.registration_required', true)
-            ->assertJsonPath('data.email', 'new-user@example.com');
-
-        $this->assertDatabaseMissing('users', ['email' => 'new-user@example.com']);
-        $otp = OtpCode::where('email', 'new-user@example.com')->latest('id')->first();
-        $this->assertNotNull($otp);
-        $otp->update(['code_hash' => Hash::make('123456')]);
-
-        $registrationResponse = $this->postJson('/api/auth/google/registration/verify', [
-            'registration_token' => $response->json('data.registration_token'),
-            'code' => '123456',
-        ]);
-        $registrationResponse->assertCreated()
-            ->assertJsonPath('data.user.email', 'new-user@example.com');
-
-        $user = User::where('email', 'new-user@example.com')->first();
-        $this->assertNotNull($user);
-        $this->assertSame('new-google-user', $user->google_id);
-        $this->assertSame('New Google User', $user->name);
-        $this->assertDatabaseMissing('pending_google_registrations', [
-            'email' => 'new-user@example.com',
-        ]);
-        $this->assertNotEmpty($registrationResponse->json('data.token'));
-    }
-
-    public function test_google_login_can_relink_legacy_account_after_email_otp(): void
-    {
-        config(['services.google.client_id' => 'tripwise-web-client']);
-        Mail::fake();
-        Http::fake([
-            'oauth2.googleapis.com/tokeninfo*' => Http::response([
-                'aud' => 'tripwise-web-client',
-                'iss' => 'https://accounts.google.com',
-                'exp' => (string) now()->addMinutes(5)->timestamp,
-                'email_verified' => 'true',
-                'email' => 'narendra@example.com',
-                'sub' => 'real-google-subject',
-            ]),
+        $this->fakeGoogle([
+            'email' => 'narendra@example.com',
+            'sub' => 'real-google-subject',
         ]);
         $user = User::create([
             'name' => 'Narendra',
@@ -241,21 +170,9 @@ class GoogleLoginApiTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->postJson('/api/auth/google', ['id_token' => 'valid-google-id-token']);
-        $response->assertStatus(202)
-            ->assertJsonPath('data.registration_required', true)
-            ->assertJsonPath('data.verification_action', 'link');
+        $this->postJson('/api/auth/google', ['id_token' => 'valid-google-id-token'])
+            ->assertStatus(409);
 
-        $otp = OtpCode::where('email', 'narendra@example.com')->latest('id')->first();
-        $this->assertNotNull($otp);
-        $otp->update(['code_hash' => Hash::make('123456')]);
-
-        $this->postJson('/api/auth/google/registration/verify', [
-            'registration_token' => $response->json('data.registration_token'),
-            'code' => '123456',
-        ])->assertCreated();
-
-        $this->assertSame($user->id, $user->fresh()->id);
-        $this->assertSame('real-google-subject', $user->fresh()->google_id);
+        $this->assertSame('legacy-demo-google-id', $user->fresh()->google_id);
     }
 }

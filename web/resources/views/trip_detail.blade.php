@@ -91,14 +91,8 @@
             </a>
         </div>
 
-        <div class="mb-8 overflow-hidden rounded-2xl border border-outline-variant/50 bg-surface-container shadow-sm">
-            @if($tripImage)
-                <img src="{{ $tripImage }}" alt="{{ $trip->title }}" class="h-64 w-full object-cover sm:h-[420px] lg:h-[500px]">
-            @else
-                <div class="flex h-64 items-center justify-center bg-primary-fixed text-primary sm:h-[420px] lg:h-[500px]">
-                    <span class="material-symbols-outlined text-8xl">landscape</span>
-                </div>
-            @endif
+        <div class="mb-8">
+            <x-trip-gallery :trip="$trip" :trip-image="$tripImage" height-class="h-64 sm:h-[420px] lg:h-[500px]" />
         </div>
 
         <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">

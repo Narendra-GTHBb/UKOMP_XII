@@ -20,12 +20,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContactEmergency
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
@@ -42,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.basecamp.app.data.remote.dto.PassengerRequest
 import com.basecamp.app.data.remote.dto.TripRegistrationDto
 import com.basecamp.app.ui.components.Fmt
 import com.basecamp.app.ui.components.LoadingBox
@@ -65,6 +69,7 @@ import com.basecamp.app.ui.theme.OceanSurfaceContainer
 import com.basecamp.app.ui.theme.OceanSurfaceContainerLow
 import com.basecamp.app.ui.theme.OceanSurfaceContainerLowest
 import com.basecamp.app.ui.theme.OceanTextMuted
+import com.basecamp.app.util.Validators
 import com.basecamp.app.ui.theme.OceanTextPrimary
 import com.basecamp.app.viewmodel.RegistrationFormUiState
 
@@ -79,6 +84,7 @@ fun RegistrationFormScreen(
     tripDepartureDate: String? = null,
     tripReturnDate: String? = null,
     tripPrice: Double? = null,
+    maxPax: Int = 6,
     onBack: () -> Unit,
     onSubmit: (
         tripPackageId: Int,
@@ -87,6 +93,8 @@ fun RegistrationFormScreen(
         phone: String,
         emergencyName: String,
         emergencyPhone: String,
+        paxCount: Int,
+        passengers: List<PassengerRequest>,
         onSuccess: (TripRegistrationDto) -> Unit,
     ) -> Unit,
     onSuccess: (TripRegistrationDto) -> Unit,
@@ -96,9 +104,19 @@ fun RegistrationFormScreen(
     var phone by remember { mutableStateOf("") }
     var emergencyName by remember { mutableStateOf("") }
     var emergencyPhone by remember { mutableStateOf("") }
+    var paxCount by remember { mutableStateOf(1) }
+    val passengers = remember { mutableStateListOf<PassengerRequest>() }
 
     val title = tripTitle ?: "Paket Open Trip"
     val amount = tripPrice ?: 0.0
+    val paxLimit = maxPax.coerceIn(1, 6)
+
+    fun setPax(next: Int) {
+        val target = next.coerceIn(1, paxLimit)
+        while (passengers.size < target - 1) passengers.add(PassengerRequest("", "", ""))
+        while (passengers.size > target - 1) passengers.removeAt(passengers.lastIndex)
+        paxCount = target
+    }
 
     Scaffold(
         topBar = {
@@ -119,7 +137,7 @@ fun RegistrationFormScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Button(
                         onClick = {
-                            onSubmit(tripPackageId, participantName, nik, phone, emergencyName, emergencyPhone, onSuccess)
+                            onSubmit(tripPackageId, participantName, nik, phone, emergencyName, emergencyPhone, paxCount, passengers.toList(), onSuccess)
                         },
                         enabled = !state.submitting,
                         shape = RoundedCornerShape(12.dp),
@@ -179,7 +197,7 @@ fun RegistrationFormScreen(
                         }
                         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${tripDepartureDate ?: "-"} - ${tripReturnDate ?: "-"} • 1 Peserta",
+                            "${tripDepartureDate ?: "-"} - ${tripReturnDate ?: "-"} • $paxCount Peserta",
                             style = MaterialTheme.typography.bodySmall,
                             color = OceanTextMuted,
                             maxLines = 1,
@@ -189,13 +207,30 @@ fun RegistrationFormScreen(
                     Spacer(Modifier.width(8.dp))
                     Column(horizontalAlignment = Alignment.End) {
                         Text("Total", style = MaterialTheme.typography.labelSmall, color = OceanTextMuted)
-                        Text(Fmt.currency(amount), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OceanPrimary)
+                        Text(Fmt.currency(amount * paxCount), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OceanPrimary)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Surface(color = OceanSurfaceContainerLow, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Jumlah peserta", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
+                        Text("Maksimal $paxLimit kursi untuk trip ini", style = MaterialTheme.typography.bodySmall, color = OceanTextMuted)
+                    }
+                    IconButton(onClick = { setPax(paxCount - 1) }, enabled = paxCount > 1) {
+                        Icon(Icons.Filled.Remove, contentDescription = "Kurangi peserta", tint = if (paxCount > 1) OceanPrimary else OceanTextMuted)
+                    }
+                    Text("$paxCount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
+                    IconButton(onClick = { setPax(paxCount + 1) }, enabled = paxCount < paxLimit) {
+                        Icon(Icons.Filled.Add, contentDescription = "Tambah peserta", tint = if (paxCount < paxLimit) OceanPrimary else OceanTextMuted)
                     }
                 }
             }
 
             Spacer(Modifier.height(18.dp))
-            FormSectionHeader(icon = Icons.Filled.Badge, title = "Identitas Penjelajah", neutralIcon = Icons.Filled.Lock)
+            FormSectionHeader(icon = Icons.Filled.Badge, title = "Peserta 1 (utama)", subtitle = "Data pemesan sekaligus peserta pertama", neutralIcon = Icons.Filled.Lock)
 
             FormTextField(
                 value = participantName,
@@ -214,7 +249,12 @@ fun RegistrationFormScreen(
                     onValueChange = { if (it.length <= 16 && it.all(Char::isDigit)) nik = it },
                     label = "Nomor Induk Kependudukan (NIK)",
                     leadingIcon = Icons.Filled.Badge,
-                    supporting = "${nik.length}/16 digit",
+                    supporting = when {
+                        nik.isEmpty() -> "16 digit sesuai KTP"
+                        nik.length < 16 -> "${nik.length}/16 digit"
+                        Validators.isValidNik(nik) -> "NIK valid"
+                        else -> "NIK tidak valid, periksa tanggal lahir"
+                    },
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Next,
                 )
@@ -263,6 +303,18 @@ fun RegistrationFormScreen(
             )
 
             Spacer(Modifier.height(16.dp))
+            if (passengers.isNotEmpty()) {
+                FormSectionHeader(icon = Icons.Filled.Person, title = "Peserta Tambahan", subtitle = "Isi identitas setiap peserta")
+                passengers.forEachIndexed { index, passenger ->
+                    AdditionalPassengerCard(
+                        number = index + 2,
+                        value = passenger,
+                        onChange = { passengers[index] = it },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                Spacer(Modifier.height(4.dp))
+            }
             Surface(color = OceanSurfaceContainerLow, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Color(0xFF00685D), shape = CircleShape, modifier = Modifier.size(40.dp)) {
@@ -282,6 +334,65 @@ fun RegistrationFormScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+        }
+    }
+}
+
+@Composable
+private fun AdditionalPassengerCard(
+    number: Int,
+    value: PassengerRequest,
+    onChange: (PassengerRequest) -> Unit,
+) {
+    Surface(
+        color = OceanSurfaceContainerLowest,
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                "Peserta $number",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = OceanPrimary,
+            )
+            Spacer(Modifier.height(10.dp))
+            FormTextField(
+                value = value.name,
+                onValueChange = { onChange(value.copy(name = it)) },
+                label = "Nama lengkap sesuai KTP",
+                leadingIcon = Icons.Filled.Person,
+                trailingValid = value.name.isNotBlank(),
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Next,
+            )
+            Spacer(Modifier.height(10.dp))
+            FormTextField(
+                value = value.nik,
+                onValueChange = {
+                    if (it.length <= 16 && it.all(Char::isDigit)) onChange(value.copy(nik = it))
+                },
+                label = "NIK (16 digit)",
+                leadingIcon = Icons.Filled.Badge,
+                supporting = when {
+                    value.nik.isEmpty() -> "16 digit sesuai KTP"
+                    value.nik.length < 16 -> "${value.nik.length}/16 digit"
+                    Validators.isValidNik(value.nik) -> "NIK valid"
+                    else -> "NIK tidak valid, periksa tanggal lahir"
+                },
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next,
+            )
+            Spacer(Modifier.height(10.dp))
+            FormTextField(
+                value = value.phone,
+                onValueChange = { onChange(value.copy(phone = it)) },
+                label = "Nomor WhatsApp",
+                leadingIcon = Icons.Filled.Phone,
+                keyboardType = KeyboardType.Phone,
+                imeAction = ImeAction.Done,
+            )
         }
     }
 }

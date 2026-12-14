@@ -4,6 +4,7 @@ import com.basecamp.app.data.ApiResult
 import com.basecamp.app.data.local.TokenStore
 import com.basecamp.app.data.remote.ApiService
 import com.basecamp.app.data.remote.dto.CreateRegistrationRequest
+import com.basecamp.app.data.remote.dto.PassengerRequest
 import com.basecamp.app.data.remote.dto.SnapPayDto
 import com.basecamp.app.data.remote.dto.SyncPaymentDto
 import com.basecamp.app.data.remote.dto.TripRegistrationDto
@@ -21,6 +22,8 @@ class RegistrationRepository(
         phone: String,
         emergencyName: String,
         emergencyPhone: String,
+        paxCount: Int = 1,
+        passengers: List<PassengerRequest> = emptyList(),
     ): ApiResult<TripRegistrationDto> = safeCall {
         api.createRegistration(
             CreateRegistrationRequest(
@@ -30,6 +33,10 @@ class RegistrationRepository(
                 phone = phone.trim(),
                 emergencyName = emergencyName.trim(),
                 emergencyPhone = emergencyPhone.trim(),
+                paxCount = paxCount,
+                passengers = passengers.map {
+                    it.copy(name = it.name.trim(), nik = it.nik.trim(), phone = it.phone.trim())
+                },
             )
         )
     }

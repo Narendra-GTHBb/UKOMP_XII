@@ -13,7 +13,8 @@ use Midtrans\Transaction as MidtransTransaction;
 class PaymentService
 {
     public function __construct(
-        protected TripService $tripService
+        protected TripService $tripService,
+        protected ActivityLogService $activityLog,
     ) {
         Config::$serverKey = config('midtrans.server_key', env('MIDTRANS_SERVER_KEY', ''));
         Config::$clientKey = config('midtrans.client_key', env('MIDTRANS_CLIENT_KEY', ''));
@@ -30,6 +31,13 @@ class PaymentService
     {
         if ($registration->status !== 'menunggu_bayar') {
             throw new \RuntimeException('Pembayaran hanya dapat dilakukan untuk pendaftaran berstatus menunggu pembayaran.');
+        }
+
+        // Tolak pembayaran setelah batas waktu: slot mungkin sudah diambil orang lain.
+        if ($registration->expires_at?->isPast()) {
+            $registration->update(['status' => 'kadaluarsa']);
+
+            throw new \RuntimeException('Waktu pembayaran telah habis. Silakan daftar ulang untuk trip ini.');
         }
 
         // Midtrans order_id dibuat unik per percobaan (registration_code + timestamp)
@@ -261,45 +269,74 @@ class PaymentService
      */
     public function syncStatus(TripRegistration $registration): array
     {
-        $latestTx = $registration->latestTransaction;
-        if (! $latestTx) {
+        // Cek SEMUA transaksi pending, bukan hanya yang terakhir. Pengguna bisa
+        // menekan "Bayar" beberapa kali sehingga pembayaran QRIS/GoPay bisa
+        // masuk lewat order yang lebih lama.
+        $transactions = $registration->transactions()
+            ->where('status', 'pending')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($transactions->isEmpty()) {
+            $latest = $registration->latestTransaction;
+            $transactions = $latest ? collect([$latest]) : collect();
+        }
+
+        if ($transactions->isEmpty()) {
             return [
                 'status' => $registration->status,
                 'message' => 'Belum ada transaksi pembayaran yang dibuat.',
             ];
         }
 
-        try {
-            $statusObj = MidtransTransaction::status($latestTx->midtrans_order_id);
-            $statusData = (array) $statusObj;
+        $lastError = null;
 
-            $orderId = (string) ($statusData['order_id'] ?? '');
-            if ($orderId === '' || ! hash_equals((string) $latestTx->midtrans_order_id, $orderId)) {
-                throw new \RuntimeException('Order ID dari Midtrans tidak cocok.');
+        foreach ($transactions as $transaction) {
+            try {
+                $statusData = $this->fetchRemoteStatus($transaction->midtrans_order_id);
+
+                if ($statusData === null) {
+                    $lastError = 'Status transaksi tidak dapat diambil dari Midtrans.';
+
+                    continue;
+                }
+
+                $orderId = (string) ($statusData['order_id'] ?? '');
+                if ($orderId === '' || ! hash_equals((string) $transaction->midtrans_order_id, $orderId)) {
+                    $lastError = 'Order ID dari Midtrans tidak cocok.';
+
+                    continue;
+                }
+
+                $this->assertAmountMatches($transaction, $registration, (string) ($statusData['gross_amount'] ?? ''));
+
+                $this->processStatusUpdate(
+                    $registration,
+                    $transaction,
+                    $statusData['transaction_status'] ?? 'pending',
+                    $statusData['fraud_status'] ?? 'accept',
+                    $statusData['payment_type'] ?? null
+                );
+
+                $registration->refresh();
+
+                if ($registration->status === 'terdaftar') {
+                    return [
+                        'status' => 'terdaftar',
+                        'message' => 'Pembayaran berhasil dikonfirmasi.',
+                    ];
+                }
+            } catch (\Throwable $e) {
+                $lastError = $e->getMessage();
             }
-
-            $this->assertAmountMatches($latestTx, $registration, (string) ($statusData['gross_amount'] ?? ''));
-
-            $this->processStatusUpdate(
-                $registration,
-                $latestTx,
-                $statusData['transaction_status'] ?? 'pending',
-                $statusData['fraud_status'] ?? 'accept',
-                $statusData['payment_type'] ?? null
-            );
-
-            $registration->refresh();
-
-            return [
-                'status' => $registration->status,
-                'message' => 'Status pembayaran berhasil disinkronisasi.',
-            ];
-        } catch (\Throwable $e) {
-            return [
-                'status' => $registration->status,
-                'message' => 'Gagal mengambil status dari Midtrans: '.$e->getMessage(),
-            ];
         }
+
+        return [
+            'status' => $registration->status,
+            'message' => $lastError
+                ? 'Gagal mengambil status dari Midtrans: '.$lastError
+                : 'Pembayaran belum terkonfirmasi oleh Midtrans.',
+        ];
     }
 
     /**
@@ -359,6 +396,12 @@ class PaymentService
                             'refund_status' => null,
                         ]);
 
+                        $this->activityLog->record(
+                            'registration.paid',
+                            "Pembayaran terlambat untuk {$registration->registration_code} tetap diterima; pendaftaran dipulihkan menjadi terdaftar.",
+                            $registration
+                        );
+
                         return 'Recovered to registered';
                     } else {
                         // Slot habis atau trip sudah tidak dibuka, tandai perlu_refund
@@ -366,6 +409,12 @@ class PaymentService
                             'paid_at' => now(),
                             'refund_status' => 'perlu_refund',
                         ]);
+
+                        $this->activityLog->record(
+                            'registration.refunded',
+                            "Pembayaran untuk {$registration->registration_code} masuk setelah kuota habis; ditandai perlu refund.",
+                            $registration
+                        );
 
                         return 'Marked as perlu_refund';
                     }
@@ -377,6 +426,12 @@ class PaymentService
                     'paid_at' => now(),
                 ]);
 
+                $this->activityLog->record(
+                    'registration.paid',
+                    "Pembayaran {$registration->registration_code} lunas sebesar Rp{$registration->amount}.",
+                    $registration
+                );
+
                 return 'Payment settled';
             }
 
@@ -386,6 +441,12 @@ class PaymentService
                     $registration->update([
                         'status' => $newStatus,
                     ]);
+
+                    $this->activityLog->record(
+                        'registration.expired',
+                        "Pendaftaran {$registration->registration_code} menjadi {$newStatus} karena pembayaran {$transactionStatus}.",
+                        $registration
+                    );
                 }
 
                 return 'Payment cancelled/expired';

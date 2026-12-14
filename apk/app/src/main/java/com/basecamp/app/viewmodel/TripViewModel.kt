@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 
 data class CatalogUiState(
     val loading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val error: String? = null,
     val categories: List<CategoryDto> = emptyList(),
     val trips: List<TripPackageDto> = emptyList(),
@@ -37,6 +38,10 @@ class TripViewModel(
     private val _catalog = MutableStateFlow(CatalogUiState())
     val catalog: StateFlow<CatalogUiState> = _catalog.asStateFlow()
 
+    // Waktu (epoch ms) katalog terakhir berhasil dimuat, dipakai untuk
+    // refresh otomatis saat pengguna kembali ke layar katalog.
+    private var lastLoadedAt: Long = 0L
+
     private val _detail = MutableStateFlow(TripDetailUiState())
     val detail: StateFlow<TripDetailUiState> = _detail.asStateFlow()
 
@@ -50,13 +55,63 @@ class TripViewModel(
             _catalog.update { it.copy(loading = true, error = null) }
             val state = _catalog.value
             when (val result = repository.trips(state.selectedCategoryId, state.search)) {
-                is ApiResult.Success -> _catalog.update {
-                    it.copy(loading = false, trips = result.data, error = null)
+                is ApiResult.Success -> {
+                    lastLoadedAt = System.currentTimeMillis()
+                    _catalog.update {
+                        it.copy(loading = false, trips = result.data, error = null)
+                    }
                 }
                 is ApiResult.Error -> _catalog.update {
                     it.copy(loading = false, error = result.message)
                 }
             }
+        }
+    }
+
+    /**
+     * Muat ulang katalog tanpa menutupi layar dengan loading penuh.
+     * Dipakai oleh gesture tarik-untuk-refresh.
+     */
+    fun refresh() {
+        if (_catalog.value.isRefreshing || _catalog.value.loading) return
+
+        _catalog.update { it.copy(isRefreshing = true) }
+
+        viewModelScope.launch {
+            when (val categories = repository.categories()) {
+                is ApiResult.Success -> _catalog.update { it.copy(categories = categories.data) }
+                is ApiResult.Error -> Unit
+            }
+
+            val state = _catalog.value
+            when (val result = repository.trips(state.selectedCategoryId, state.search)) {
+                is ApiResult.Success -> {
+                    lastLoadedAt = System.currentTimeMillis()
+                    _catalog.update {
+                        it.copy(
+                            isRefreshing = false,
+                            loading = false,
+                            trips = result.data,
+                            error = null,
+                        )
+                    }
+                }
+                is ApiResult.Error -> _catalog.update {
+                    it.copy(isRefreshing = false, loading = false, error = result.message)
+                }
+            }
+        }
+    }
+
+    /**
+     * Refresh otomatis saat layar katalog kembali aktif (mis. setelah admin
+     * mempublikasikan trip baru), dengan batas agar tidak spam request.
+     */
+    fun refreshIfStale(maxAgeMs: Long = 30_000L) {
+        if (_catalog.value.loading) return
+
+        if (System.currentTimeMillis() - lastLoadedAt >= maxAgeMs) {
+            refresh()
         }
     }
 

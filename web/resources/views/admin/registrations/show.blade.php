@@ -17,6 +17,10 @@
         </div>
 
         <div class="flex items-center gap-3">
+            <a href="{{ route('admin.registrations.edit', $registration) }}"
+               class="px-3.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold rounded-lg transition">
+                Edit Data Peserta
+            </a>
             @if($registration->status === 'terdaftar')
                 <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">
                     &bull; Terdaftar (Lunas)
@@ -50,28 +54,46 @@
         </div>
     </div>
 
+    {{-- QR Verifikasi Tiket (untuk koordinator lapangan) --}}
+    @php
+        $adminQrSvg = app(\App\Services\TicketQrService::class)->svgForRegistration($registration, 180);
+        $adminQrUrl = app(\App\Services\TicketQrService::class)->verificationUrl($registration);
+    @endphp
+    @if($adminQrSvg !== '')
+        <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm flex flex-col sm:flex-row items-center gap-5">
+            <div class="w-36 shrink-0 [&>svg]:h-auto [&>svg]:w-full">{!! $adminQrSvg !!}</div>
+            <div class="min-w-0 text-center sm:text-left">
+                <h3 class="text-sm font-bold text-stone-900">QR Verifikasi Tiket</h3>
+                <p class="mt-1 text-xs leading-5 text-stone-600">
+                    Koordinator di titik kumpul dapat memindai QR ini untuk memastikan tiket asli dan status pembayarannya,
+                    tanpa perlu login admin.
+                </p>
+                <a href="{{ $adminQrUrl }}" target="_blank" rel="noopener"
+                   class="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:underline break-all">
+                    <span class="material-symbols-outlined text-sm">open_in_new</span>
+                    <span>Buka halaman verifikasi</span>
+                </a>
+            </div>
+        </div>
+    @endif
+
     {{-- Detail Dua Kolom: Identitas Peserta & Rincian Trip/Bayar --}}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         {{-- Data Peserta & NIK --}}
         <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm space-y-4">
-            <h3 class="text-sm font-bold text-stone-900 border-b border-stone-100 pb-2">Identitas Manifest Peserta</h3>
+            <h3 class="text-sm font-bold text-stone-900 border-b border-stone-100 pb-2">Identitas Manifest Peserta ({{ $registration->pax_count }} pax)</h3>
 
             <div class="space-y-3 text-sm">
-                <div>
-                    <span class="block text-xs font-semibold text-stone-400 uppercase">Nama Lengkap</span>
-                    <span class="font-medium text-stone-900">{{ $registration->participant_name }}</span>
-                </div>
-
-                <div>
-                    <span class="block text-xs font-semibold text-stone-400 uppercase">NIK (KTP) — Terenkripsi</span>
-                    <span class="font-mono text-base font-bold text-primary-700 tracking-wider">{{ $registration->nik }}</span>
-                    <p class="text-[11px] text-stone-400 mt-0.5">Tersimpan secara terenkripsi AES-256 untuk privasi data peserta.</p>
-                </div>
-
-                <div>
-                    <span class="block text-xs font-semibold text-stone-400 uppercase">Nomor WhatsApp / HP</span>
-                    <span class="font-mono text-stone-800">{{ $registration->phone }}</span>
-                </div>
+                @foreach($registration->passengerList() as $index => $passenger)
+                    <div class="rounded-lg border border-stone-100 bg-stone-50 p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase text-stone-400">Peserta {{ $index + 1 }}{{ $passenger['is_lead'] ? ' (utama)' : '' }}</span>
+                            <span class="font-mono text-[11px] text-stone-500">{{ $passenger['nik'] }}</span>
+                        </div>
+                        <p class="mt-1 font-semibold text-stone-900">{{ $passenger['name'] }}</p>
+                        <p class="font-mono text-xs text-stone-600">{{ $passenger['phone'] }}</p>
+                    </div>
+                @endforeach
 
                 <div class="pt-2 border-t border-stone-100">
                     <span class="block text-xs font-semibold text-stone-400 uppercase">Kontak Darurat</span>

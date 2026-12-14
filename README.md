@@ -56,15 +56,19 @@ MIDTRANS_IS_PRODUCTION=false
 MIDTRANS_IS_SANITIZED=true
 MIDTRANS_IS_3DS=true
 
-# Email Driver (Mailtrap untuk dev / SMTP Gmail untuk demo)
+# Email Driver
+# Opsi 1 (disarankan, bisa offline): Mailpit bawaan Laragon.
+#   OTP muncul di http://127.0.0.1:8025 (SMTP port 1025, tanpa autentikasi).
+# Opsi 2: SMTP Gmail — isi MAIL_USERNAME + sandi aplikasi, MAIL_PORT=587,
+#   MAIL_ENCRYPTION=tls.
 MAIL_MAILER=smtp
-MAIL_HOST=sandbox.smtp.mailtrap.io
-MAIL_PORT=2525
-MAIL_USERNAME=...
-MAIL_PASSWORD=...
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS="no-reply@opentrip.test"
-MAIL_FROM_NAME="OpenTrip Indonesia"
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_ENCRYPTION=null
+MAIL_FROM_ADDRESS="no-reply@tripwise.test"
+MAIL_FROM_NAME="Tripwise"
 ```
 
 ### 2. Install Dependensi & Generate Key

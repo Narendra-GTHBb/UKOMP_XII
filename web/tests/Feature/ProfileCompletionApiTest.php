@@ -18,9 +18,18 @@ class ProfileCompletionApiTest extends TestCase
     {
         Mail::fake();
 
-        $this->postJson('/api/auth/otp/request', [
+        User::create([
+            'name' => 'Peserta Baru',
             'email' => 'peserta.baru@example.com',
-        ])->assertOk();
+            'password' => Hash::make('Password123!'),
+            'role' => 'user',
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'peserta.baru@example.com',
+            'password' => 'Password123!',
+        ])->assertStatus(202);
 
         $otp = OtpCode::where('email', 'peserta.baru@example.com')->latest('id')->firstOrFail();
         $otp->update(['code_hash' => Hash::make('123456')]);
@@ -43,13 +52,13 @@ class ProfileCompletionApiTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.name', 'Budi Santoso')
-            ->assertJsonPath('data.phone', '0812-3456-7890')
+            ->assertJsonPath('data.phone', '081234567890')
             ->assertJsonPath('data.profile_completed', true)
             ->assertJsonPath('data.terms_accepted', true);
 
         $user = User::where('email', 'peserta.baru@example.com')->firstOrFail();
         $this->assertSame('Budi Santoso', $user->name);
-        $this->assertSame('0812-3456-7890', $user->phone);
+        $this->assertSame('081234567890', $user->phone);
         $this->assertNotNull($user->profile_completed_at);
         $this->assertNotNull($user->terms_accepted_at);
     }
@@ -97,7 +106,6 @@ class ProfileCompletionApiTest extends TestCase
     public function test_new_google_user_gets_the_same_profile_completion_flow(): void
     {
         config(['services.google.client_id' => 'tripwise-web-client']);
-        Mail::fake();
         Http::fake([
             'oauth2.googleapis.com/tokeninfo*' => Http::response([
                 'aud' => 'tripwise-web-client',
@@ -113,20 +121,11 @@ class ProfileCompletionApiTest extends TestCase
 
         $google = $this->postJson('/api/auth/google', [
             'id_token' => 'valid-google-token',
-        ])->assertStatus(202)
-            ->assertJsonPath('data.registration_required', true);
-
-        $otp = OtpCode::where('email', 'google.baru@example.com')->latest('id')->firstOrFail();
-        $otp->update(['code_hash' => Hash::make('654321')]);
-
-        $verify = $this->postJson('/api/auth/google/registration/verify', [
-            'registration_token' => $google->json('data.registration_token'),
-            'code' => '654321',
         ])->assertCreated()
             ->assertJsonPath('data.user.name', 'Google Baru')
             ->assertJsonPath('data.user.profile_completed', false);
 
-        $this->withToken($verify->json('data.token'))
+        $this->withToken($google->json('data.token'))
             ->postJson('/api/profile/complete', [
                 'first_name' => 'Google',
                 'last_name' => 'Baru',

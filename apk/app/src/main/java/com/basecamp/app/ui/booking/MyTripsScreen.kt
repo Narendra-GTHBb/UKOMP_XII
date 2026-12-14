@@ -31,11 +31,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +60,8 @@ import com.basecamp.app.ui.components.ErrorBox
 import com.basecamp.app.ui.components.Fmt
 import com.basecamp.app.ui.components.LoadingBox
 import com.basecamp.app.ui.components.MessageState
+import com.basecamp.app.ui.components.formatCountdown
+import com.basecamp.app.ui.components.rememberRemainingSeconds
 import com.basecamp.app.ui.theme.OceanPrimary
 import com.basecamp.app.ui.theme.OceanSurfaceContainer
 import com.basecamp.app.ui.theme.OceanSurfaceContainerLow
@@ -68,9 +72,12 @@ import com.basecamp.app.ui.theme.StatusDanger
 import com.basecamp.app.ui.theme.StatusWarning
 import com.basecamp.app.viewmodel.MyTripsUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyTripsScreen(
     state: MyTripsUiState,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onRegistrationClick: (Int) -> Unit,
     onPayClick: (Int) -> Unit,
     onExploreClick: () -> Unit = {},
@@ -88,153 +95,155 @@ fun MyTripsScreen(
         else -> paid
     }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = OceanPrimary, shape = RoundedCornerShape(8.dp), modifier = Modifier.size(34.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Text("OT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Trip Saya", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text("Trip Saya", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
-                }
-                Row {
-                    Surface(
-                        color = OceanPrimary,
-                        shape = CircleShape,
-                        modifier = Modifier.size(34.dp),
-                        onClick = onProfileClick,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Person, contentDescription = "Profil", tint = Color.White, modifier = Modifier.size(18.dp)) }
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Rencana Petualanganmu", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
-                    Text("${paid.size + waiting.size} pesanan perjalanan aktif terdaftar", style = MaterialTheme.typography.bodyMedium, color = OceanTextMuted)
-                }
-                Icon(Icons.Filled.Schedule, contentDescription = null, tint = OceanPrimary)
-            }
-        }
-
-        item {
-            Surface(color = OceanSurfaceContainerLow, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)) {
-                Row(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    tabs.forEach { tab ->
-                        val count = when (tab) { "Menunggu" -> waiting.size; "Riwayat" -> history.size; else -> paid.size }
-                        val selected = tab == selectedTab
+                    Row {
                         Surface(
-                            onClick = { selectedTab = tab },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) Color.White else OceanSurfaceContainerLow,
-                            shadowElevation = if (selected) 1.dp else 0.dp,
-                            modifier = Modifier.weight(1f),
+                            color = OceanPrimary,
+                            shape = CircleShape,
+                            modifier = Modifier.size(34.dp),
+                            onClick = onProfileClick,
                         ) {
-                            Row(modifier = Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Text(tab, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = if (selected) OceanTextPrimary else OceanTextMuted)
-                                Spacer(Modifier.width(5.dp))
-                                Text(count.toString(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = OceanPrimary)
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Person, contentDescription = "Profil", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Rencana Petualanganmu", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
+                        Text("${paid.size + waiting.size} pesanan perjalanan aktif terdaftar", style = MaterialTheme.typography.bodyMedium, color = OceanTextMuted)
+                    }
+                    Icon(Icons.Filled.Schedule, contentDescription = null, tint = OceanPrimary)
+                }
+            }
+
+            item {
+                Surface(color = OceanSurfaceContainerLow, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tabs.forEach { tab ->
+                            val count = when (tab) { "Menunggu" -> waiting.size; "Riwayat" -> history.size; else -> paid.size }
+                            val selected = tab == selectedTab
+                            Surface(
+                                onClick = { selectedTab = tab },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) Color.White else OceanSurfaceContainerLow,
+                                shadowElevation = if (selected) 1.dp else 0.dp,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Row(modifier = Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tab, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = if (selected) OceanTextPrimary else OceanTextMuted)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(count.toString(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = OceanPrimary)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        if (waiting.isNotEmpty() && selectedTab != "Riwayat") {
+            if (waiting.isNotEmpty() && selectedTab != "Riwayat") {
+                item {
+                    Surface(color = Color(0xFFE5EEFF), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(color = OceanPrimary, shape = CircleShape, modifier = Modifier.size(40.dp)) {
+                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Notifications, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "Ada ${waiting.size} trip yang butuh tindakan! Selesaikan pembayaran sebelum batas waktu.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OceanTextPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
-                Surface(color = Color(0xFFE5EEFF), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = OceanPrimary, shape = CircleShape, modifier = Modifier.size(40.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Notifications, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                when {
+                    state.loading -> Box(modifier = Modifier.fillMaxWidth().height(180.dp)) { LoadingBox() }
+                    state.error != null -> ErrorBox(message = state.error, onRetry = onRetry, modifier = Modifier.fillMaxWidth().height(180.dp))
+                    visible.isEmpty() -> Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 34.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Surface(
+                            color = OceanSurfaceContainerLow,
+                            shape = CircleShape,
+                            modifier = Modifier.size(142.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = OceanPrimary, modifier = Modifier.size(62.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            "Belum Ada Jadwal Open Trip",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = OceanTextPrimary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Jelajahi keindahan Indonesia bersama kawan baru dan nikmati pengalaman open trip terverifikasi.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OceanTextMuted,
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            onClick = onExploreClick,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = OceanPrimary),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            Icon(Icons.Filled.Explore, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Cari Open Trip Sekarang", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            items(visible) { registration ->
+                TripCard(registration, onRegistrationClick, onPayClick)
+            }
+
+            item {
+                Surface(
+                    color = OceanSurfaceContainerLow,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
+                ) {
+                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.size(52.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = OceanPrimary, modifier = Modifier.size(26.dp)) }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Ada ${waiting.size} trip yang butuh tindakan! Selesaikan pembayaran sebelum batas waktu.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = OceanTextPrimary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            when {
-                state.loading -> Box(modifier = Modifier.fillMaxWidth().height(180.dp)) { LoadingBox() }
-                state.error != null -> ErrorBox(message = state.error, onRetry = onRetry, modifier = Modifier.fillMaxWidth().height(180.dp))
-                visible.isEmpty() -> Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 34.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Surface(
-                        color = OceanSurfaceContainerLow,
-                        shape = CircleShape,
-                        modifier = Modifier.size(142.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = OceanPrimary, modifier = Modifier.size(62.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Ingin eksplor pulau lain?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
+                            Text("Temukan lebih banyak trip terverifikasi.", style = MaterialTheme.typography.bodySmall, color = OceanTextMuted)
                         }
-                    }
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        "Belum Ada Jadwal Open Trip",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = OceanTextPrimary,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Jelajahi keindahan Indonesia bersama kawan baru dan nikmati pengalaman open trip terverifikasi.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OceanTextMuted,
-                        modifier = Modifier.padding(horizontal = 18.dp),
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Button(
-                        onClick = onExploreClick,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OceanPrimary),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        Icon(Icons.Filled.Explore, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Cari Open Trip Sekarang", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-
-        items(visible) { registration ->
-            TripCard(registration, onRegistrationClick, onPayClick)
-        }
-
-        item {
-            Surface(
-                color = OceanSurfaceContainerLow,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
-            ) {
-                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.size(52.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = OceanPrimary, modifier = Modifier.size(26.dp)) }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Ingin eksplor pulau lain?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
-                        Text("Temukan lebih banyak trip terverifikasi.", style = MaterialTheme.typography.bodySmall, color = OceanTextMuted)
                     }
                 }
             }
@@ -252,6 +261,10 @@ private fun TripCard(
     val uriHandler = LocalUriHandler.current
     val paid = registration.status == "terdaftar"
     val waiting = registration.status == "menunggu_bayar"
+    val needsRefund = registration.refundStatus == "perlu_refund"
+    val refunded = registration.refundStatus == "sudah_refund"
+    val remainingSeconds = rememberRemainingSeconds(registration.expiresAt)
+    val paymentExpired = waiting && !registration.expiresAt.isNullOrBlank() && remainingSeconds <= 0
     val whatsappGroupLink = registration.tripPackage?.whatsappGroupLink
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -262,15 +275,25 @@ private fun TripCard(
         Column(modifier = Modifier.padding(14.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Surface(
-                    color = if (paid) Color(0xFFE2F7EF) else if (waiting) Color(0xFFFFF8E7) else Color(0xFFFFDAD6),
+                    color = if (paid) Color(0xFFE2F7EF) else if (waiting || needsRefund) Color(0xFFFFF8E7) else if (refunded) Color(0xFFE2F7EF) else Color(0xFFFFDAD6),
                     shape = RoundedCornerShape(50),
                 ) {
                     Text(
-                        text = if (paid) "Siap Berangkat" else if (waiting) "Menunggu Pembayaran" else "Reservasi Ditutup",
+                        text = when {
+                            paid -> "Siap Berangkat"
+                            waiting -> "Menunggu Pembayaran"
+                            needsRefund -> "Refund Diproses"
+                            refunded -> "Sudah Refund"
+                            else -> "Reservasi Ditutup"
+                        },
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (paid) Color(0xFF00685D) else if (waiting) StatusWarning else StatusDanger,
+                        color = when {
+                            paid || refunded -> Color(0xFF00685D)
+                            waiting || needsRefund -> StatusWarning
+                            else -> StatusDanger
+                        },
                     )
                 }
                 Text(registration.registrationCode, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
@@ -288,7 +311,7 @@ private fun TripCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.CalendarToday, contentDescription = null, tint = OceanPrimary, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("${registration.tripPackage?.departureDate ?: "-"}${registration.tripPackage?.departureTime?.let { " ${it.take(5)}" } ?: ""} - ${registration.tripPackage?.returnDate ?: "-"}${registration.tripPackage?.returnTime?.let { " ${it.take(5)}" } ?: ""} • 1 Peserta", style = MaterialTheme.typography.bodySmall, color = OceanTextMuted)
+                        Text("${registration.tripPackage?.departureDate ?: "-"}${registration.tripPackage?.departureTime?.let { " ${it.take(5)}" } ?: ""} - ${registration.tripPackage?.returnDate ?: "-"}${registration.tripPackage?.returnTime?.let { " ${it.take(5)}" } ?: ""} • ${registration.paxCount} Peserta", style = MaterialTheme.typography.bodySmall, color = OceanTextMuted)
                     }
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,7 +321,7 @@ private fun TripCard(
                             Text("Lunas", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = OceanPrimary)
                         } else if (waiting) {
                             Spacer(Modifier.width(8.dp))
-                            Text("(2 Pax)", style = MaterialTheme.typography.labelSmall, color = OceanTextMuted)
+                            Text("${registration.paxCount} Pax", style = MaterialTheme.typography.labelSmall, color = OceanTextMuted)
                         }
                     }
                 }
@@ -339,13 +362,28 @@ private fun TripCard(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                Text(
+                    text = if (paymentExpired) {
+                        "Waktu pembayaran habis"
+                    } else {
+                        "Sisa waktu pembayaran: ${formatCountdown(remainingSeconds)}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (paymentExpired) StatusDanger else StatusWarning,
+                )
+                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onPayClick(registration.id) },
+                    enabled = !paymentExpired,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = OceanPrimary),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text("Selesaikan Pembayaran Sekarang", fontWeight = FontWeight.Bold)
+                    Text(
+                        if (paymentExpired) "Waktu Pembayaran Habis" else "Selesaikan Pembayaran Sekarang",
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             } else {
                 Spacer(Modifier.height(8.dp))

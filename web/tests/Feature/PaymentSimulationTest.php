@@ -62,7 +62,7 @@ class PaymentSimulationTest extends TestCase
             'user_id' => $this->user->id,
             'trip_package_id' => $trip->id,
             'participant_name' => 'User Simulasi',
-            'nik' => '3201010101010002',
+            'nik' => '3201010101900002',
             'phone' => '081234567892',
             'emergency_name' => 'Kontak Darurat',
             'emergency_phone' => '081234567893',

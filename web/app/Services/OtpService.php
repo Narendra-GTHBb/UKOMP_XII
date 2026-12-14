@@ -14,7 +14,7 @@ class OtpService
      * Kirim permintaan kode OTP.
      * Mengembalikan respons seragam, terlepas dari apakah email valid, terdaftar, nonaktif, atau admin.
      */
-    public function requestOtp(string $email): array
+    public function requestOtp(string $email, string $purpose = 'login'): array
     {
         $normalizedEmail = strtolower(trim($email));
 
@@ -53,9 +53,10 @@ class OtpService
 
         $otp = OtpCode::create([
             'email' => $normalizedEmail,
+            'purpose' => $purpose,
             'code_hash' => Hash::make($plainCode),
             'attempts' => 0,
-            'expires_at' => now()->addMinutes(5),
+            'expires_at' => now()->addMinutes(10),
             'created_at' => now(),
         ]);
 
@@ -73,16 +74,32 @@ class OtpService
                 <div style='background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; text-align: center;'>
                     <p style='margin: 0 0 12px 0; font-size: 13px; color: #475569;'>Berikut adalah kode OTP 6 digit untuk memverifikasi akses ke akun Tripwise:</p>
                     <div style='font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #005da6; font-family: monospace; padding: 8px 0;'>{$plainCode}</div>
-                    <p style='margin: 12px 0 0 0; font-size: 11px; color: #94a3b8;'>Kode ini kedaluwarsa dalam 5 menit. Jangan berikan kode ini kepada siapa pun.</p>
+                    <p style='margin: 12px 0 0 0; font-size: 11px; color: #94a3b8;'>Kode ini kedaluwarsa dalam 10 menit. Jangan berikan kode ini kepada siapa pun.</p>
                 </div>
                 <div style='text-align: center; margin-top: 20px; font-size: 11px; color: #94a3b8;'>
                     &copy; ".date('Y').' Tripwise. UKK RPL.
                 </div>
             </div>';
 
-            Mail::html($htmlContent, function ($message) use ($normalizedEmail) {
+            // Jangan pernah mengaku "terkirim" jika mailer masih mode log.
+            // Kejadian ini membuat OTP hanya masuk file log dan tidak sampai ke email.
+            if (config('mail.default') === 'log') {
+                $otp->delete();
+
+                throw ValidationException::withMessages([
+                    'email' => 'Pengiriman email belum dikonfigurasi (mailer masih mode log). Periksa MAIL_MAILER di .env lalu jalankan ulang server.',
+                ]);
+            }
+
+            $subject = match ($purpose) {
+                'register' => 'Kode OTP Pendaftaran Tripwise',
+                'password_reset' => 'Kode OTP Reset Password Tripwise',
+                default => 'Kode OTP Masuk Tripwise',
+            };
+
+            Mail::html($htmlContent, function ($message) use ($normalizedEmail, $subject) {
                 $message->to($normalizedEmail)
-                    ->subject('Kode OTP Tripwise');
+                    ->subject($subject);
             });
         } catch (\Throwable $e) {
             report($e);
@@ -101,12 +118,17 @@ class OtpService
     /**
      * Verifikasi kode OTP dan kembalikan User (atau null jika autoCreate false dan user belum terdaftar).
      */
-    public function verifyOtp(string $email, string $code, bool $autoCreate = true): ?User
-    {
+    public function verifyOtp(
+        string $email,
+        string $code,
+        bool $autoCreate = true,
+        string $purpose = 'login',
+    ): ?User {
         $normalizedEmail = strtolower(trim($email));
 
         // Cari OTP terbaru yang belum kedaluwarsa & belum digunakan
         $otp = OtpCode::where('email', $normalizedEmail)
+            ->where('purpose', $purpose)
             ->whereNull('used_at')
             ->where('expires_at', '>', now())
             ->latest('id')

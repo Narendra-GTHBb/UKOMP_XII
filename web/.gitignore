@@ -22,3 +22,10 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Runtime Laravel: session, log, dan cache tidak boleh di-track
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/cache/data/*
+/storage/framework/views/*
+/storage/logs/*.log

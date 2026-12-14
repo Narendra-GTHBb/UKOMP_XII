@@ -3,10 +3,12 @@ package com.basecamp.app.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.basecamp.app.data.ApiResult
+import com.basecamp.app.data.remote.dto.PassengerRequest
 import com.basecamp.app.data.remote.dto.SnapPayDto
 import com.basecamp.app.data.remote.dto.TripRegistrationDto
 import com.basecamp.app.data.repository.RegistrationRepository
 import com.basecamp.app.di.ServiceLocator
+import com.basecamp.app.util.Validators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +23,7 @@ data class RegistrationFormUiState(
 
 data class MyTripsUiState(
     val loading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val error: String? = null,
     val registrations: List<TripRegistrationDto> = emptyList(),
 )
@@ -61,6 +64,8 @@ class RegistrationViewModel(
         phone: String,
         emergencyName: String,
         emergencyPhone: String,
+        paxCount: Int,
+        passengers: List<PassengerRequest>,
         onSuccess: (TripRegistrationDto) -> Unit,
     ) {
         if (participantName.isBlank() || nik.isBlank() || phone.isBlank() ||
@@ -70,8 +75,27 @@ class RegistrationViewModel(
             return
         }
 
-        if (nik.trim().length != 16 || !nik.trim().all { it.isDigit() }) {
-            _form.update { it.copy(error = "NIK harus berupa 16 digit angka.") }
+        if (!Validators.isValidNik(nik)) {
+            _form.update { it.copy(error = "NIK tidak valid. Periksa 16 digit dan tanggal lahir pada NIK.") }
+            return
+        }
+
+        if (paxCount < 1 || paxCount > 6 || passengers.size != paxCount - 1) {
+            _form.update { it.copy(error = "Jumlah peserta dan data peserta tambahan tidak sesuai.") }
+            return
+        }
+
+        val invalidPassenger = passengers.firstOrNull {
+            it.name.isBlank() || !Validators.isValidNik(it.nik) || it.phone.length < 9
+        }
+        if (invalidPassenger != null) {
+            _form.update { it.copy(error = "Lengkapi nama, NIK yang valid, dan nomor HP setiap peserta.") }
+            return
+        }
+
+        val allNik = listOf(nik.trim()) + passengers.map { it.nik.trim() }
+        if (allNik.size != allNik.toSet().size) {
+            _form.update { it.copy(error = "NIK peserta tidak boleh sama dalam satu pesanan.") }
             return
         }
 
@@ -85,6 +109,8 @@ class RegistrationViewModel(
                     phone = phone,
                     emergencyName = emergencyName,
                     emergencyPhone = emergencyPhone,
+                    paxCount = paxCount,
+                    passengers = passengers,
                 )
             ) {
                 is ApiResult.Success -> {
@@ -107,6 +133,35 @@ class RegistrationViewModel(
                 }
                 is ApiResult.Error -> {
                     _myTrips.update { it.copy(loading = false, error = result.message) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Muat ulang daftar trip tanpa menutupi layar (dipakai pull-to-refresh).
+     */
+    fun refreshMyTrips() {
+        if (_myTrips.value.isRefreshing) return
+
+        _myTrips.update { it.copy(isRefreshing = true, error = null) }
+
+        viewModelScope.launch {
+            when (val result = repository.myRegistrations()) {
+                is ApiResult.Success -> {
+                    _myTrips.update {
+                        it.copy(
+                            isRefreshing = false,
+                            loading = false,
+                            registrations = result.data,
+                            error = null,
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _myTrips.update {
+                        it.copy(isRefreshing = false, loading = false, error = result.message)
+                    }
                 }
             }
         }

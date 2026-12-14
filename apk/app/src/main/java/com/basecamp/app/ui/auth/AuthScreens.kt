@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +54,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,15 +89,15 @@ fun LoginOtpScreen(
     error: String?,
     otpSent: Boolean,
     manualRegistration: Boolean,
-    googleVerificationAction: String?,
     emailSubmitted: String,
     otpNotice: String?,
-    onRequestOtp: (String) -> Unit,
+    onRequestOtp: (String, String, String?) -> Unit,
     onVerifyOtp: (String) -> Unit,
     onResendOtp: () -> Unit,
     onGoogleToken: (String) -> Unit,
     onGoogleError: (String) -> Unit,
     onRegister: () -> Unit,
+    onForgotPassword: () -> Unit,
     onChangeEmail: () -> Unit,
     onBack: () -> Unit = {},
 ) {
@@ -100,7 +105,19 @@ fun LoginOtpScreen(
     val coroutineScope = rememberCoroutineScope()
     var googleLoading by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var turnstileToken by remember { mutableStateOf("") }
+    var captchaKey by remember { mutableStateOf(0) }
     val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val captchaRequired = BuildConfig.TURNSTILE_SITE_KEY.isNotBlank()
+
+    LaunchedEffect(error) {
+        if (!error.isNullOrBlank()) {
+            turnstileToken = ""
+            captchaKey++
+        }
+    }
 
     val startGoogleSignIn: () -> Unit = {
         if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) {
@@ -161,12 +178,26 @@ fun LoginOtpScreen(
             email = email,
             emailValid = emailValid,
             onEmailChange = { email = it },
+            password = password,
+            passwordVisible = passwordVisible,
+            onPasswordChange = { password = it },
+            onTogglePassword = { passwordVisible = !passwordVisible },
+            turnstileSiteKey = BuildConfig.TURNSTILE_SITE_KEY,
+            turnstileToken = turnstileToken,
+            captchaKey = captchaKey,
+            onTurnstileToken = { turnstileToken = it },
+            onTurnstileExpired = {
+                turnstileToken = ""
+                captchaKey++
+            },
+            captchaRequired = captchaRequired,
             loading = loading,
             googleLoading = googleLoading,
             error = error,
-            onRequestOtp = { onRequestOtp(email) },
+            onRequestOtp = { onRequestOtp(email, password, turnstileToken.ifBlank { null }) },
             onGoogleClick = startGoogleSignIn,
             onRegister = onRegister,
+            onForgotPassword = onForgotPassword,
             onClose = onBack,
         )
     } else {
@@ -176,7 +207,6 @@ fun LoginOtpScreen(
             email = emailSubmitted,
             otpNotice = otpNotice,
             manualRegistration = manualRegistration,
-            googleVerificationAction = googleVerificationAction,
             onVerifyOtp = onVerifyOtp,
             onResendOtp = onResendOtp,
             onChangeEmail = onChangeEmail,
@@ -190,12 +220,23 @@ private fun LoginWelcomeContent(
     email: String,
     emailValid: Boolean,
     onEmailChange: (String) -> Unit,
+    password: String,
+    passwordVisible: Boolean,
+    onPasswordChange: (String) -> Unit,
+    onTogglePassword: () -> Unit,
+    turnstileSiteKey: String,
+    turnstileToken: String,
+    captchaKey: Int,
+    onTurnstileToken: (String) -> Unit,
+    onTurnstileExpired: () -> Unit,
+    captchaRequired: Boolean,
     loading: Boolean,
     googleLoading: Boolean,
     error: String?,
     onRequestOtp: () -> Unit,
     onGoogleClick: () -> Unit,
     onRegister: () -> Unit,
+    onForgotPassword: () -> Unit,
     onClose: () -> Unit,
 ) {
     Column(
@@ -253,7 +294,7 @@ private fun LoginWelcomeContent(
                 AuthStepPill(text = "Eksplorasi Bahari Nusantara", onDark = true)
                 Spacer(Modifier.height(13.dp))
                 Text(
-                    text = "Lautnya menunggu.",
+                    text = "Selamat Datang",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 34.sp,
@@ -284,7 +325,7 @@ private fun LoginWelcomeContent(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Gunakan email terdaftar untuk menerima kode masuk instan.",
+                    text = "Masukkan email dan password akun, lalu verifikasi kode OTP.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OceanTextMuted,
                 )
@@ -320,7 +361,53 @@ private fun LoginWelcomeContent(
                     },
                 )
 
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(14.dp))
+                AuthField(
+                    label = "Password",
+                    value = password,
+                    onValueChange = onPasswordChange,
+                    placeholder = "Masukkan password akun",
+                    enabled = !loading,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    trailingContent = {
+                        IconButton(onClick = onTogglePassword) {
+                            Icon(
+                                imageVector = if (passwordVisible) {
+                                    Icons.Filled.VisibilityOff
+                                } else {
+                                    Icons.Filled.Visibility
+                                },
+                                contentDescription = if (passwordVisible) {
+                                    "Sembunyikan password"
+                                } else {
+                                    "Tampilkan password"
+                                },
+                                tint = OceanTextMuted,
+                            )
+                        }
+                    },
+                )
+
+                TextButton(
+                    onClick = onForgotPassword,
+                    enabled = !loading,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(
+                        text = "Lupa password?",
+                        color = OceanPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Filled.VerifiedUser,
@@ -330,10 +417,29 @@ private fun LoginWelcomeContent(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Masuk aman dengan OTP email.",
+                        text = "Dua langkah: password + OTP email.",
                         style = MaterialTheme.typography.labelMedium,
                         color = OceanTextMuted,
                     )
+                }
+
+                if (captchaRequired) {
+                    Spacer(Modifier.height(12.dp))
+                    key(captchaKey) {
+                        TurnstileBox(
+                            siteKey = turnstileSiteKey,
+                            host = BuildConfig.TURNSTILE_HOST,
+                            onToken = onTurnstileToken,
+                            onExpired = onTurnstileExpired,
+                        )
+                    }
+                    if (turnstileToken.isBlank()) {
+                        Text(
+                            text = "Selesaikan verifikasi keamanan di atas.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OceanTextMuted,
+                        )
+                    }
                 }
 
                 if (!error.isNullOrBlank()) {
@@ -347,10 +453,11 @@ private fun LoginWelcomeContent(
 
                 Spacer(Modifier.height(18.dp))
                 AuthPrimaryButton(
-                    text = "Kirim Kode OTP",
-                    loadingText = "Mengirim OTP...",
+                    text = "Masuk & Kirim OTP",
+                    loadingText = "Memeriksa password...",
                     loading = loading,
-                    enabled = emailValid,
+                    enabled = emailValid && password.isNotBlank() &&
+                        (!captchaRequired || turnstileToken.isNotBlank()),
                     onClick = onRequestOtp,
                 )
 
@@ -412,7 +519,6 @@ private fun OtpContent(
     email: String,
     otpNotice: String?,
     manualRegistration: Boolean,
-    googleVerificationAction: String?,
     onVerifyOtp: (String) -> Unit,
     onResendOtp: () -> Unit,
     onChangeEmail: () -> Unit,
@@ -606,16 +712,12 @@ private fun OtpContent(
 
             AuthInfoCard(
                 icon = Icons.Filled.VerifiedUser,
-                text = "Kode verifikasi berlaku selama 5 menit. Cek folder spam atau promosi jika belum masuk.",
+                text = "Kode verifikasi berlaku selama 10 menit. Cek folder spam atau promosi jika belum masuk.",
             )
 
             Spacer(Modifier.height(18.dp))
             AuthPrimaryButton(
-                text = when {
-                    manualRegistration || googleVerificationAction == "register" -> "Verifikasi & Daftar"
-                    googleVerificationAction == "link" -> "Verifikasi & Masuk"
-                    else -> "Verifikasi Akun"
-                },
+                text = if (manualRegistration) "Verifikasi & Daftar" else "Verifikasi Akun",
                 loadingText = "Memverifikasi...",
                 loading = loading,
                 enabled = otpCode.length == 6,
@@ -673,7 +775,7 @@ private fun OtpContent(
                 )
             }
 
-            if (manualRegistration || googleVerificationAction == "register") {
+            if (manualRegistration) {
                 Text(
                     text = "Setelah OTP terverifikasi, kamu akan melengkapi profil.",
                     style = MaterialTheme.typography.labelMedium,

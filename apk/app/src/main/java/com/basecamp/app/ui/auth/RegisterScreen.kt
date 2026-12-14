@@ -1,6 +1,7 @@
 package com.basecamp.app.ui.auth
 
 import android.util.Patterns
+import com.basecamp.app.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +68,7 @@ import com.basecamp.app.ui.theme.OceanTextMuted
 import com.basecamp.app.ui.theme.OceanTextPrimary
 import com.basecamp.app.ui.theme.StatusDanger
 import com.basecamp.app.ui.theme.StatusWarning
+import com.basecamp.app.util.Validators
 
 /**
  * Pendaftaran manual: email + password, lalu verifikasi OTP.
@@ -75,12 +78,15 @@ import com.basecamp.app.ui.theme.StatusWarning
 fun RegisterScreen(
     loading: Boolean,
     error: String?,
+    onGoogleToken: (String) -> Unit,
+    onGoogleError: (String) -> Unit,
     onRegister: (
         firstName: String,
         lastName: String,
         email: String,
         password: String,
         confirmation: String,
+        turnstileToken: String?,
     ) -> Unit,
     onConsumeError: () -> Unit,
     onBack: () -> Unit,
@@ -92,12 +98,20 @@ fun RegisterScreen(
     var confirmation by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmationVisible by remember { mutableStateOf(false) }
+    var turnstileToken by remember { mutableStateOf("") }
+    var captchaKey by remember { mutableStateOf(0) }
+    val captchaRequired = BuildConfig.TURNSTILE_SITE_KEY.isNotBlank()
     val snackbarHostState = remember { SnackbarHostState() }
     val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val firstNameValid = Validators.isValidPersonName(firstName)
+    val lastNameValid = lastName.isBlank() || Validators.isValidPersonName(lastName)
+    val passwordValid = Validators.isStrongPassword(password)
     val confirmationMatches = confirmation.isNotBlank() && password == confirmation
 
     LaunchedEffect(error) {
         error?.let {
+            turnstileToken = ""
+            captchaKey++
             snackbarHostState.showSnackbar(it)
             onConsumeError()
         }
@@ -172,6 +186,16 @@ fun RegisterScreen(
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
+                    GoogleSignInButton(
+                        enabled = !loading,
+                        text = "Daftar dengan Google",
+                        onToken = onGoogleToken,
+                        onError = onGoogleError,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    AuthDivider()
+                    Spacer(Modifier.height(18.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -182,6 +206,11 @@ fun RegisterScreen(
                             onValueChange = { firstName = it },
                             placeholder = "Dimas",
                             enabled = !loading,
+                            supportingText = if (firstName.isNotBlank() && !firstNameValid) {
+                                "Hanya huruf, minimal 2 karakter, tanpa angka."
+                            } else {
+                                null
+                            },
                             modifier = Modifier.weight(1f),
                         )
                         AuthField(
@@ -190,6 +219,11 @@ fun RegisterScreen(
                             onValueChange = { lastName = it },
                             placeholder = "Pratama",
                             enabled = !loading,
+                            supportingText = if (lastName.isNotBlank() && !lastNameValid) {
+                                "Hanya huruf, minimal 2 karakter, tanpa angka."
+                            } else {
+                                null
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -232,7 +266,7 @@ fun RegisterScreen(
                         label = "Kata sandi",
                         value = password,
                         onValueChange = { password = it },
-                        placeholder = "Minimal 8 karakter",
+                        placeholder = "Min. 8 karakter, huruf besar & kecil, angka, simbol",
                         leadingIcon = Icons.Filled.Lock,
                         enabled = !loading,
                         keyboardOptions = KeyboardOptions(
@@ -325,17 +359,45 @@ fun RegisterScreen(
                         text = "Data dikirim melalui koneksi aman dan hanya dipakai untuk akun Tripwise.",
                     )
 
+                    if (captchaRequired) {
+                        Spacer(Modifier.height(14.dp))
+                        key(captchaKey) {
+                            TurnstileBox(
+                                siteKey = BuildConfig.TURNSTILE_SITE_KEY,
+                                host = BuildConfig.TURNSTILE_HOST,
+                                onToken = { turnstileToken = it },
+                                onExpired = { turnstileToken = "" },
+                            )
+                        }
+                        if (turnstileToken.isBlank()) {
+                            Text(
+                                text = "Selesaikan verifikasi keamanan di atas.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OceanTextMuted,
+                            )
+                        }
+                    }
+
                     Spacer(Modifier.height(18.dp))
                     AuthPrimaryButton(
                         text = "Daftar & Kirim OTP",
                         loadingText = "Mengirim OTP...",
                         loading = loading,
-                        enabled = firstName.isNotBlank() &&
+                        enabled = firstNameValid &&
+                            lastNameValid &&
                             emailValid &&
-                            password.length >= 8 &&
-                            confirmationMatches,
+                            passwordValid &&
+                            confirmationMatches &&
+                            (!captchaRequired || turnstileToken.isNotBlank()),
                         onClick = {
-                            onRegister(firstName, lastName, email, password, confirmation)
+                            onRegister(
+                                firstName,
+                                lastName,
+                                email,
+                                password,
+                                confirmation,
+                                turnstileToken.ifBlank { null },
+                            )
                         },
                     )
 
@@ -372,52 +434,57 @@ fun RegisterScreen(
 
 @Composable
 private fun PasswordStrength(password: String) {
-    val hasLetter = password.any { it.isLetter() }
-    val hasDigit = password.any { it.isDigit() }
-    val score = when {
-        password.isEmpty() -> 0
-        password.length < 8 -> 1
-        password.length >= 10 && hasLetter && hasDigit -> 3
-        else -> 2
-    }
-    val label = when (score) {
-        0 -> "Minimal 8 karakter"
-        1 -> "Lemah"
-        2 -> "Cukup"
-        else -> "Kuat"
-    }
-    val activeColor = when (score) {
-        1 -> StatusDanger
-        2 -> StatusWarning
-        else -> OceanTertiary
-    }
+    val policy = Validators.passwordPolicy(password)
+    val checks = listOf(
+        "8+ karakter" to policy.minLength,
+        "Huruf besar" to policy.hasUppercase,
+        "Huruf kecil" to policy.hasLowercase,
+        "Angka" to policy.hasDigit,
+        "Simbol" to policy.hasSymbol,
+    )
+    val passed = checks.count { it.second }
+    val activeColor = if (policy.isValid) OceanTertiary else StatusWarning
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(3) { index ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (index < score) activeColor else OceanOutlineVariant,
-                        ),
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(checks.size) { index ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index < passed) activeColor else OceanOutlineVariant,
+                            ),
+                    )
+                }
             }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = when {
+                    password.isEmpty() -> "Persyaratan"
+                    policy.isValid -> "Kuat"
+                    else -> "Belum lengkap"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (password.isEmpty()) OceanTextMuted else activeColor,
+                fontWeight = FontWeight.Medium,
+            )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = label,
+            text = checks.joinToString("  •  ") { (label, ok) ->
+                if (ok) "✓ $label" else "○ $label"
+            },
             style = MaterialTheme.typography.labelSmall,
-            color = if (score == 0) OceanTextMuted else activeColor,
-            fontWeight = FontWeight.Medium,
+            color = OceanTextMuted,
         )
     }
 }

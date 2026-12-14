@@ -7,6 +7,9 @@ use App\Http\Middleware\EnsurePaymentSimulationIsEnabled;
 use App\Models\Category;
 use App\Models\TripPackage;
 use App\Models\TripRegistration;
+use App\Rules\IndonesianPhoneNumber;
+use App\Rules\Nik;
+use App\Rules\PersonName;
 use App\Services\OtpService;
 use App\Services\PaymentService;
 use App\Services\RegistrationService;
@@ -17,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -98,7 +102,7 @@ class UserPortalController extends Controller
      */
     public function tripDetail(TripPackage $trip): View
     {
-        $trip->load(['category', 'announcements']);
+        $trip->load(['category', 'announcements', 'images']);
         $availableSlots = $this->tripService->getAvailableSlots($trip);
 
         $existingRegistration = Auth::user()
@@ -142,10 +146,15 @@ class UserPortalController extends Controller
     {
         $validated = $request->validate([
             'participant_name' => ['required', 'string', 'max:255'],
-            'nik' => ['required', 'digits:16'],
+            'nik' => ['required', 'digits:16', new Nik],
             'phone' => ['required', 'string', 'min:9', 'max:20'],
             'emergency_name' => ['required', 'string', 'max:255'],
             'emergency_phone' => ['required', 'string', 'min:9', 'max:20'],
+            'pax_count' => ['nullable', 'integer', 'min:1', 'max:6'],
+            'passengers' => ['nullable', 'array'],
+            'passengers.*.name' => ['required', 'string', 'max:255'],
+            'passengers.*.nik' => ['required', 'digits:16', new Nik],
+            'passengers.*.phone' => ['required', 'string', 'min:9', 'max:20'],
         ], [
             'participant_name.required' => 'Nama lengkap peserta wajib diisi.',
             'nik.required' => 'NIK wajib diisi.',
@@ -153,6 +162,10 @@ class UserPortalController extends Controller
             'phone.required' => 'Nomor telepon wajib diisi.',
             'emergency_name.required' => 'Nama kontak darurat wajib diisi.',
             'emergency_phone.required' => 'Nomor telepon darurat wajib diisi.',
+            'pax_count.required' => 'Jumlah peserta wajib dipilih.',
+            'passengers.*.name.required' => 'Nama setiap peserta tambahan wajib diisi.',
+            'passengers.*.nik.digits' => 'NIK peserta tambahan harus 16 digit angka.',
+            'passengers.*.phone.required' => 'Nomor HP peserta tambahan wajib diisi.',
         ]);
 
         $validated['trip_package_id'] = $trip->id;
@@ -172,6 +185,12 @@ class UserPortalController extends Controller
      */
     public function bookings(): View
     {
+        Auth::user()->registrations()
+            ->where('status', 'menunggu_bayar')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<', now())
+            ->update(['status' => 'kadaluarsa']);
+
         $registrations = Auth::user()
             ->registrations()
             ->with(['tripPackage.category'])
@@ -190,7 +209,9 @@ class UserPortalController extends Controller
             abort(403, 'Akses ditolak.');
         }
 
-        $registration->load(['tripPackage.category', 'tripPackage.tourGuide', 'transactions']);
+        $this->registrationService->expireIfOverdue($registration);
+
+        $registration->load(['tripPackage.category', 'tripPackage.tourGuide', 'tripPackage.images', 'transactions']);
 
         // Polling JSON untuk cek status dari frontend
         if (request()->wantsJson() || request()->header('X-Requested-With') === 'XMLHttpRequest') {
@@ -396,11 +417,14 @@ class UserPortalController extends Controller
         $user = Auth::user();
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'name' => ['required', 'string', 'max:255', new PersonName],
+            'phone' => ['nullable', 'string', 'max:20', new IndonesianPhoneNumber],
         ]);
 
-        $user->update($validated);
+        $user->update([
+            'name' => trim($validated['name']),
+            'phone' => IndonesianPhoneNumber::normalize($validated['phone'] ?? null),
+        ]);
 
         return back()->with('success', 'Profil Anda berhasil diperbarui.');
     }
@@ -430,10 +454,19 @@ class UserPortalController extends Controller
         $user = Auth::user();
 
         $validated = $request->validate([
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'max:255',
+                'confirmed',
+                Password::min(8)->mixedCase()->numbers()->symbols(),
+            ],
         ], [
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
             'password.min' => 'Password minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung angka.',
+            'password.symbols' => 'Password harus mengandung simbol.',
         ]);
 
         if ($user->password) {

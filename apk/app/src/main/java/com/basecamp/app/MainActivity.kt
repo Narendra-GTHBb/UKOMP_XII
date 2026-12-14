@@ -24,6 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -34,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.basecamp.app.ui.auth.CompleteProfileScreen
+import com.basecamp.app.ui.auth.ForgotPasswordScreen
 import com.basecamp.app.ui.auth.LoginOtpScreen
 import com.basecamp.app.ui.auth.RegisterScreen
 import com.basecamp.app.ui.booking.MyTripsScreen
@@ -56,6 +59,7 @@ object Routes {
     const val SPLASH = "splash"
     const val LOGIN = "login"
     const val REGISTER = "register"
+    const val FORGOT_PASSWORD = "forgot-password"
     const val COMPLETE_PROFILE = "complete-profile"
     const val CATALOG = "catalog"
     const val TRIP_DETAIL = "trip/{tripId}"
@@ -98,10 +102,17 @@ fun OpenTripApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Gate onboarding: user baru tidak bisa masuk ke katalog sebelum
-    // melengkapi profil. Efek ini juga menangkap user yang membuka ulang app.
+    // Pengguna yang belum punya sesi tidak boleh masuk ke halaman utama.
+    // Splash, login, dan register adalah satu-satunya halaman publik.
     LaunchedEffect(currentRoute, authState.authenticated, authState.profileRequired) {
-        if (
+        val publicRoutes = setOf(Routes.SPLASH, Routes.LOGIN, Routes.REGISTER)
+
+        if (!authState.authenticated && currentRoute != null && currentRoute !in publicRoutes) {
+            navController.navigate(Routes.LOGIN) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        } else if (
             authState.authenticated &&
             authState.profileRequired &&
             currentRoute != Routes.COMPLETE_PROFILE &&
@@ -239,8 +250,14 @@ fun OpenTripApp() {
                 SplashScreen(
                     onFinished = {
                         authViewModel.restoreSession()
-                        navController.navigate(Routes.CATALOG) {
+                        val destination = when {
+                            !authState.authenticated -> Routes.LOGIN
+                            authState.profileRequired -> Routes.COMPLETE_PROFILE
+                            else -> Routes.CATALOG
+                        }
+                        navController.navigate(destination) {
                             popUpTo(Routes.SPLASH) { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
                 )
@@ -265,16 +282,23 @@ fun OpenTripApp() {
                     error = authState.error,
                     otpSent = authState.otpSent,
                     manualRegistration = authState.manualRegistrationToken != null,
-                    googleVerificationAction = authState.googleVerificationAction,
                     emailSubmitted = authState.emailSubmitted,
                     otpNotice = authState.otpNotice,
-                    onRequestOtp = { email -> authViewModel.requestOtp(email) },
+                    onRequestOtp = { email, password, turnstileToken ->
+                        authViewModel.requestOtp(email, password, turnstileToken)
+                    },
                     onVerifyOtp = { code -> authViewModel.verifyOtp(code) },
                     onResendOtp = { authViewModel.resendOtp() },
                     onGoogleToken = { token -> authViewModel.loginWithGoogle(token) },
                     onGoogleError = { message -> authViewModel.reportGoogleSignInError(message) },
                     onRegister = {
                         navController.navigate(Routes.REGISTER) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onForgotPassword = {
+                        authViewModel.openForgotPassword()
+                        navController.navigate(Routes.FORGOT_PASSWORD) {
                             launchSingleTop = true
                         }
                     },
@@ -286,17 +310,76 @@ fun OpenTripApp() {
                 )
             }
 
+            composable(Routes.FORGOT_PASSWORD) {
+                LaunchedEffect(authState.authenticated, authState.profileRequired) {
+                    if (authState.authenticated) {
+                        val destination = if (authState.profileRequired) {
+                            Routes.COMPLETE_PROFILE
+                        } else {
+                            Routes.CATALOG
+                        }
+                        navController.navigate(destination) {
+                            popUpTo(Routes.LOGIN) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                ForgotPasswordScreen(
+                    step = authState.forgotPasswordStep,
+                    email = authState.forgotPasswordEmail,
+                    notice = authState.forgotPasswordNotice,
+                    loading = authState.loading,
+                    error = authState.error,
+                    onBack = {
+                        if (authState.forgotPasswordStep > 1) {
+                            authViewModel.forgotPasswordBack()
+                        } else {
+                            authViewModel.closeForgotPassword()
+                            navController.popBackStack()
+                        }
+                    },
+                    onClose = {
+                        authViewModel.closeForgotPassword()
+                        navController.popBackStack()
+                    },
+                    onSubmitEmail = { email -> authViewModel.requestPasswordReset(email) },
+                    onVerifyOtp = { code -> authViewModel.verifyPasswordResetOtp(code) },
+                    onResendOtp = { authViewModel.resendPasswordResetOtp() },
+                    onSubmitPassword = { password, confirmation ->
+                        authViewModel.completePasswordReset(password, confirmation)
+                    },
+                )
+            }
+
             composable(Routes.REGISTER) {
+                LaunchedEffect(authState.authenticated, authState.profileRequired) {
+                    when {
+                        authState.authenticated -> {
+                            val destination = if (authState.profileRequired) {
+                                Routes.COMPLETE_PROFILE
+                            } else {
+                                Routes.CATALOG
+                            }
+                            navController.navigate(destination) {
+                                popUpTo(Routes.REGISTER) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                }
                 RegisterScreen(
                     loading = authState.loading,
                     error = authState.error,
-                    onRegister = { firstName, lastName, email, password, confirmation ->
+                    onGoogleToken = { token -> authViewModel.loginWithGoogle(token) },
+                    onGoogleError = { message -> authViewModel.reportGoogleSignInError(message) },
+                    onRegister = { firstName, lastName, email, password, confirmation, turnstileToken ->
                         authViewModel.register(
                             firstName = firstName,
                             lastName = lastName,
                             email = email,
                             password = password,
                             confirmation = confirmation,
+                            turnstileToken = turnstileToken,
                         ) {
                             navController.navigate(Routes.LOGIN) {
                                 popUpTo(Routes.REGISTER) { inclusive = true }
@@ -341,9 +424,17 @@ fun OpenTripApp() {
                 val tripViewModel: TripViewModel = viewModel()
                 val catalogState by tripViewModel.catalog.collectAsStateWithLifecycle()
 
+                // Muat ulang katalog saat layar kembali aktif (mis. setelah admin
+                // mempublikasikan trip baru) agar data tidak basi.
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    tripViewModel.refreshIfStale()
+                }
+
                 CatalogScreen(
                     state = catalogState,
                     userName = authState.user?.name.orEmpty(),
+                    isRefreshing = catalogState.isRefreshing,
+                    onRefresh = { tripViewModel.refresh() },
                     onProfileClick = openProfile,
                     onCategorySelected = { tripViewModel.selectCategory(it) },
                     onSearchChange = { tripViewModel.updateSearch(it) },
@@ -398,8 +489,9 @@ fun OpenTripApp() {
                     tripDepartureDate = tripDetailState.trip?.departureDate,
                     tripReturnDate = tripDetailState.trip?.returnDate,
                     tripPrice = tripDetailState.trip?.price,
+                    maxPax = tripDetailState.trip?.availableSlots ?: 6,
                     onBack = { navController.popBackStack() },
-                    onSubmit = { tid, name, nik, phone, ename, ephone, onSuccess ->
+                    onSubmit = { tid, name, nik, phone, ename, ephone, paxCount, passengers, onSuccess ->
                         registrationViewModel.submitRegistration(
                             tripPackageId = tid,
                             participantName = name,
@@ -407,6 +499,8 @@ fun OpenTripApp() {
                             phone = phone,
                             emergencyName = ename,
                             emergencyPhone = ephone,
+                            paxCount = paxCount,
+                            passengers = passengers,
                             onSuccess = onSuccess,
                         )
                     },
@@ -439,6 +533,8 @@ fun OpenTripApp() {
 
                 MyTripsScreen(
                     state = myTripsState,
+                    isRefreshing = myTripsState.isRefreshing,
+                    onRefresh = { registrationViewModel.refreshMyTrips() },
                     onRegistrationClick = { navController.navigate(Routes.registrationDetail(it)) },
                     onPayClick = { navController.navigate(Routes.payment(it)) },
                     onExploreClick = { navController.navigate(Routes.CATALOG) },
@@ -507,7 +603,7 @@ fun OpenTripApp() {
                     onConsumeError = { authViewModel.consumeError() },
                     onLogout = {
                         authViewModel.logout {
-                            navController.navigate(Routes.CATALOG) {
+                            navController.navigate(Routes.LOGIN) {
                                 popUpTo(0) { inclusive = true }
                             }
                         }

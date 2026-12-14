@@ -39,13 +39,13 @@ class PasswordManagementApiTest extends TestCase
         $this->withToken($token)
             ->putJson('/api/profile/password', [
                 'code' => '123456',
-                'password' => 'new-secure-password',
-                'password_confirmation' => 'new-secure-password',
+                'password' => 'New-Secure9!',
+                'password_confirmation' => 'New-Secure9!',
             ])
             ->assertOk()
             ->assertJsonPath('success', true);
 
-        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('New-Secure9!', $user->fresh()->password));
         $this->assertNotNull($otp->fresh()->used_at);
     }
 
@@ -71,8 +71,8 @@ class PasswordManagementApiTest extends TestCase
         $this->withToken($token)
             ->putJson('/api/profile/password', [
                 'code' => '654321',
-                'password' => 'new-secure-password',
-                'password_confirmation' => 'new-secure-password',
+                'password' => 'New-Secure9!',
+                'password_confirmation' => 'New-Secure9!',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('code');

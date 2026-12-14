@@ -54,6 +54,20 @@
                     @enderror
                 </div>
 
+                @if(config('services.turnstile.enabled') && config('services.turnstile.site_key'))
+                    <div class="space-y-1.5 pt-1">
+                        <div class="cf-turnstile"
+                             data-sitekey="{{ config('services.turnstile.site_key') }}"
+                             data-callback="adminTurnstileSuccess"
+                             data-expired-callback="adminTurnstileExpired"
+                             data-error-callback="adminTurnstileExpired"></div>
+                        <input type="hidden" name="turnstile_token" id="turnstile_token" value="{{ old('turnstile_token') }}">
+                        @error('turnstile_token')
+                            <p class="text-xs text-error font-medium">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
+
                 <div class="flex items-center justify-between text-xs text-on-surface-variant pt-1">
                     <label class="flex items-center gap-2 cursor-pointer font-medium">
                         <input type="checkbox" name="remember" class="w-4 h-4 rounded text-primary focus:ring-primary/20 border-outline-variant">
@@ -65,6 +79,20 @@
                     Masuk ke Dashboard 🚀
                 </button>
             </form>
+
+            @if(config('services.turnstile.enabled') && config('services.turnstile.site_key'))
+                <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                <script>
+                    function adminTurnstileSuccess(token) {
+                        var input = document.getElementById('turnstile_token');
+                        if (input) input.value = token;
+                    }
+                    function adminTurnstileExpired() {
+                        var input = document.getElementById('turnstile_token');
+                        if (input) input.value = '';
+                    }
+                </script>
+            @endif
 
             <div class="mt-8 pt-4 border-t border-outline-variant/15 text-center text-xs text-outline font-medium">
                 Panel Terproteksi &bull; SMK RPL UKK

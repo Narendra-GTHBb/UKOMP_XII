@@ -10,12 +10,9 @@ class TripPackageResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $coverImageUrl = null;
-        if ($this->cover_image) {
-            $coverImageUrl = str_starts_with($this->cover_image, 'http')
-                ? $this->cover_image
-                : url(Storage::url($this->cover_image));
-        }
+        $coverImageUrl = $this->cover_image
+            ? $this->imageUrl($this->cover_image, $request)
+            : null;
 
         return [
             'id' => $this->id,
@@ -39,6 +36,11 @@ class TripPackageResource extends JsonResource
             'quota' => (int) $this->quota,
             'available_slots' => isset($this->available_slots) ? (int) $this->available_slots : null,
             'cover_image' => $coverImageUrl,
+            'images' => $this->whenLoaded('images', fn () => $this->images->map(fn ($image) => [
+                'id' => $image->id,
+                'url' => $this->imageUrl($image->path, $request),
+                'sort_order' => $image->sort_order,
+            ])->values()),
             'meeting_point' => $this->meeting_point,
             'meeting_time' => $this->meeting_time,
             'bring_list' => $this->bring_list,
@@ -56,5 +58,16 @@ class TripPackageResource extends JsonResource
             'status' => $this->status,
             'is_published' => $this->is_published,
         ];
+    }
+
+    /**
+     * URL absolut untuk file gambar, memakai host dari request agar tetap
+     * benar saat diakses dari emulator/HP Android (mis. 10.0.2.2:8765).
+     */
+    private function imageUrl(string $path, Request $request): string
+    {
+        return str_starts_with($path, 'http')
+            ? $path
+            : $request->getSchemeAndHttpHost().Storage::url($path);
     }
 }

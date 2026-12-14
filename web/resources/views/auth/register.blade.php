@@ -91,13 +91,13 @@
                                 <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-outline">lock</span>
                                 <input type="password" name="password" id="password" required autocomplete="new-password"
                                     class="h-12 w-full rounded-xl border border-outline-variant/70 bg-surface-container-low pl-11 pr-12 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-                                    placeholder="Minimal 8 karakter">
+                                    placeholder="Min. 8 karakter, huruf besar & kecil, angka, simbol">
                                 <button type="button" data-password-toggle="password" aria-label="Tampilkan kata sandi" aria-pressed="false"
                                     class="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-outline transition hover:bg-surface-container hover:text-on-surface">
                                     <span class="material-symbols-outlined text-lg" data-password-icon>visibility</span>
                                 </button>
                             </div>
-                            <p class="mt-1.5 text-xs text-on-surface-variant">Gunakan minimal 8 karakter.</p>
+                            <p class="mt-1.5 text-xs text-on-surface-variant">Minimal 8 karakter dan harus memuat huruf besar, huruf kecil, angka, serta simbol.</p>
                         </div>
 
                         <div>

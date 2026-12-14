@@ -6,12 +6,13 @@ use App\Models\TourGuide;
 use App\Models\TripPackage;
 use App\Models\TripRegistration;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class TripService
 {
     /**
      * Hitung sisa slot untuk suatu paket trip sesuai FR-REG-03.
-     * Sisa slot = kuota − (pendaftaran 'terdaftar' + pendaftaran 'menunggu_bayar' yang belum lewat expires_at + 5 menit masa tenggang).
+     * Sisa slot = kuota âˆ’ (pendaftaran 'terdaftar' + pendaftaran 'menunggu_bayar' yang belum lewat expires_at + 5 menit masa tenggang).
      */
     public function getAvailableSlots(TripPackage $trip): int
     {
@@ -42,10 +43,11 @@ class TripService
                             });
                     });
             })
-            ->get(['status']);
+            ->get(['status', 'pax_count']);
 
-        $paid = $registrations->where('status', 'terdaftar')->count();
-        $held = $registrations->where('status', 'menunggu_bayar')->count();
+        // Satu baris pendaftaran bisa berisi beberapa peserta (multi-pax).
+        $paid = $registrations->where('status', 'terdaftar')->sum(fn ($row) => (int) $row->pax_count);
+        $held = $registrations->where('status', 'menunggu_bayar')->sum(fn ($row) => (int) $row->pax_count);
 
         return [
             'paid' => $paid,
@@ -114,7 +116,7 @@ class TripService
         $query = TripPackage::query()
             ->published()
             ->open()
-            ->with('category')
+            ->with(['category', 'images'])
             ->orderBy('departure_date', 'asc');
 
         if ($categoryId) {
@@ -140,16 +142,28 @@ class TripService
      */
     public function cancelTrip(TripPackage $trip): void
     {
-        $trip->update(['status' => 'dibatalkan']);
+        DB::transaction(function () use ($trip) {
+            $trip->update(['status' => 'dibatalkan']);
 
-        // Tandai semua yang sudah terdaftar menjadi perlu_refund
-        TripRegistration::where('trip_package_id', $trip->id)
-            ->where('status', 'terdaftar')
-            ->update(['refund_status' => 'perlu_refund']);
+            // Peserta lunas ikut dibatalkan agar tidak muncul di manifest,
+            // tetapi tetap ditandai perlu refund supaya mudah ditindaklanjuti.
+            TripRegistration::where('trip_package_id', $trip->id)
+                ->where('status', 'terdaftar')
+                ->get()
+                ->each(function (TripRegistration $registration) {
+                    $registration->update([
+                        'status' => 'dibatalkan',
+                        'refund_status' => $registration->refund_status ?: 'perlu_refund',
+                    ]);
+                });
 
-        // Pendaftaran menunggu bayar langsung batalkan
-        TripRegistration::where('trip_package_id', $trip->id)
-            ->where('status', 'menunggu_bayar')
-            ->update(['status' => 'dibatalkan']);
+            // Pendaftaran menunggu bayar langsung batalkan (belum ada dana masuk).
+            TripRegistration::where('trip_package_id', $trip->id)
+                ->where('status', 'menunggu_bayar')
+                ->update([
+                    'status' => 'dibatalkan',
+                    'refund_status' => null,
+                ]);
+        });
     }
 }

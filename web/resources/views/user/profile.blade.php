@@ -213,7 +213,7 @@
                             <input type="password" name="password" id="new_password" required minlength="8" autocomplete="new-password"
                                    aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
                                    class="w-full rounded-xl border {{ $errors->has('password') ? 'border-rose-300' : 'border-slate-200' }} bg-slate-50 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-[#005da6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005da6]/15"
-                                   placeholder="Minimal 8 karakter">
+                                   placeholder="Min. 8 karakter, huruf besar & kecil, angka, simbol">
                             @error('password')
                                 <p class="mt-1 text-xs font-medium text-rose-700">{{ $message }}</p>
                             @enderror
@@ -223,6 +223,7 @@
                             <input type="password" name="password_confirmation" id="new_password_confirmation" required minlength="8" autocomplete="new-password"
                                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-[#005da6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005da6]/15"
                                    placeholder="Ulangi kata sandi baru">
+                            <p class="mt-1 text-xs text-slate-500">Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.</p>
                         </div>
                     </div>
 

@@ -197,7 +197,7 @@ class TripTimelineTest extends TestCase
             app(RegistrationService::class)->createRegistration($user, [
                 'trip_package_id' => $trip->id,
                 'participant_name' => 'Peserta Timeline',
-                'nik' => '3201123456781234',
+                'nik' => '3201010101901234',
                 'phone' => '081234567890',
                 'emergency_name' => 'Kontak Darurat',
                 'emergency_phone' => '081234567891',
@@ -248,6 +248,45 @@ class TripTimelineTest extends TestCase
             ->assertOk()
             ->assertSee('Akan berangkat')
             ->assertSee('Pukul 08:00');
+    }
+
+    public function test_admin_cannot_move_an_existing_trip_to_the_past(): void
+    {
+        $trip = $this->makeTrip([
+            'departure_date' => now()->addDays(7)->toDateString(),
+            'return_date' => now()->addDays(8)->toDateString(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.trips.update', $trip), [
+                'category_id' => $this->category->id,
+                'title' => $trip->title,
+                'destination' => $trip->destination,
+                'description' => $trip->description,
+                'itinerary' => $trip->itinerary,
+                'departure_date' => now()->subDay()->toDateString(),
+                'return_date' => now()->addDays(2)->toDateString(),
+                'price' => 500000,
+                'quota' => 10,
+            ])
+            ->assertSessionHasErrors('departure_date');
+    }
+
+    public function test_trip_price_must_be_positive(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.trips.store'), [
+                'category_id' => $this->category->id,
+                'title' => 'Trip Gratis',
+                'destination' => 'Bandung',
+                'description' => 'Deskripsi',
+                'itinerary' => 'Hari 1',
+                'departure_date' => now()->addDays(7)->toDateString(),
+                'return_date' => now()->addDays(8)->toDateString(),
+                'price' => 0,
+                'quota' => 10,
+            ])
+            ->assertSessionHasErrors('price');
     }
 
     private function makeTrip(array $overrides = []): TripPackage

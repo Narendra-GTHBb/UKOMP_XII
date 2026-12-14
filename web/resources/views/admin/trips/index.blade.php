@@ -123,7 +123,7 @@
                     </div>
 
                     <!-- Status Pill -->
-                    <div class="absolute top-3 right-3">
+                    <div class="absolute top-3 right-3 flex flex-col items-end gap-1">
                         @if($trip->status === 'dibuka')
                             <span class="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-[11px] font-bold shadow-xs">
                                 Dibuka
@@ -141,6 +141,13 @@
                                 Dibatalkan
                             </span>
                         @endif
+
+                        @unless($trip->is_published)
+                            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shadow-xs"
+                                  title="Belum tampil di katalog web maupun aplikasi">
+                                Draf / Belum Tayang
+                            </span>
+                        @endunless
                     </div>
 
                     <!-- Bottom Destination & Schedule info on Image -->

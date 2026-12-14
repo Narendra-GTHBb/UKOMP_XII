@@ -39,7 +39,7 @@ class TripController extends Controller
      */
     public function show(TripPackage $trip): JsonResponse
     {
-        $trip->load('category');
+        $trip->load(['category', 'images']);
         $trip->available_slots = $this->tripService->getAvailableSlots($trip);
 
         return response()->json([

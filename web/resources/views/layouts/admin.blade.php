@@ -26,7 +26,7 @@ $navItems = [
         'icon' => 'category'
     ],
     [
-        'label' => 'Pemesanan & Reservasi',
+        'label' => 'Pemesanan',
         'url' => route('admin.registrations.index'),
         'active' => str_starts_with($currentRoute, 'admin.registrations'),
         'icon' => 'confirmation_number',
@@ -43,6 +43,24 @@ $navItems = [
         'url' => route('admin.users.index'),
         'active' => str_starts_with($currentRoute, 'admin.users'),
         'icon' => 'groups'
+    ],
+    [
+        'label' => 'Laporan Pendapatan',
+        'url' => route('admin.reports.index'),
+        'active' => str_starts_with($currentRoute, 'admin.reports'),
+        'icon' => 'monitoring'
+    ],
+    [
+        'label' => 'Log Aktivitas',
+        'url' => route('admin.activity.index'),
+        'active' => str_starts_with($currentRoute, 'admin.activity'),
+        'icon' => 'history'
+    ],
+    [
+        'label' => 'Demo SQL (Penilaian)',
+        'url' => route('admin.sql-demo.index'),
+        'active' => str_starts_with($currentRoute, 'admin.sql-demo'),
+        'icon' => 'database'
     ],
 ];
 @endphp
@@ -76,7 +94,8 @@ $navItems = [
 
         {{-- Admin Footer Profile --}}
         <div class="p-4 border-t border-outline-variant/20 bg-surface-container-lowest/70 m-3 rounded-2xl flex items-center justify-between shadow-xs">
-            <div class="flex items-center gap-3 min-w-0">
+            <a href="{{ route('admin.profile') }}" title="Buka profil admin"
+               class="flex items-center gap-3 min-w-0 rounded-xl px-1 py-1 hover:bg-surface-container transition-colors">
                 <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
                     {{ substr(auth()->user()->name ?? 'A', 0, 1) }}
                 </div>
@@ -84,7 +103,7 @@ $navItems = [
                     <p class="text-xs font-bold text-inverse-surface truncate">{{ auth()->user()->name ?? 'Admin Tripwise' }}</p>
                     <p class="text-[10px] text-outline truncate">{{ auth()->user()->email ?? 'admin@opentrip.test' }}</p>
                 </div>
-            </div>
+            </a>
             <form action="{{ route('admin.logout') }}" method="POST">
                 @csrf
                 <button type="submit" title="Keluar" class="p-1.5 text-outline hover:text-error hover:bg-error-container/40 rounded-lg transition-colors">
@@ -95,7 +114,8 @@ $navItems = [
     </aside>
 
     {{-- Main Workspace Container --}}
-    <div class="flex-1 md:pl-64 flex flex-col min-h-screen" x-data="{ mobileMenuOpen: false }">
+    {{-- min-w-0 wajib: tanpa ini tabel lebar membuat seluruh halaman melebar di layar HP --}}
+    <div class="flex-1 min-w-0 md:pl-64 flex flex-col min-h-screen" x-data="{ mobileMenuOpen: false }">
         {{-- Mobile Sidebar Overlay --}}
         <div x-show="mobileMenuOpen" x-cloak
              class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm md:hidden"
@@ -133,7 +153,8 @@ $navItems = [
                 @endforeach
             </nav>
             <div class="p-4 border-t border-outline-variant/20 bg-surface-container-lowest/70 m-3 rounded-2xl flex items-center justify-between shadow-xs">
-                <div class="flex items-center gap-3 min-w-0">
+                <a href="{{ route('admin.profile') }}" @click="mobileMenuOpen = false" title="Buka profil admin"
+                   class="flex items-center gap-3 min-w-0 rounded-xl px-1 py-1 hover:bg-surface-container transition-colors">
                     <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
                         {{ substr(auth()->user()->name ?? 'A', 0, 1) }}
                     </div>
@@ -141,7 +162,7 @@ $navItems = [
                         <p class="text-xs font-bold text-inverse-surface truncate">{{ auth()->user()->name ?? 'Admin Tripwise' }}</p>
                         <p class="text-[10px] text-outline truncate">{{ auth()->user()->email ?? 'admin@opentrip.test' }}</p>
                     </div>
-                </div>
+                </a>
                 <form action="{{ route('admin.logout') }}" method="POST">
                     @csrf
                     <button type="submit" title="Keluar" class="p-1.5 text-outline hover:text-error hover:bg-error-container/40 rounded-lg transition-colors">

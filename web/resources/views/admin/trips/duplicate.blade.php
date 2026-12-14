@@ -139,7 +139,7 @@
                     <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">
                         Tanggal Berangkat <span class="text-error">*</span>
                     </label>
-                    <input name="departure_date" value="{{ old('departure_date', $suggestedDepartureDate) }}" required
+                    <input name="departure_date" value="{{ old('departure_date', $suggestedDepartureDate) }}" min="{{ now()->toDateString() }}" required
                            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-sm font-semibold focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20" type="date"/>
                     @error('departure_date') <p class="text-xs text-error font-medium">{{ $message }}</p> @enderror
                 </div>
@@ -148,7 +148,7 @@
                     <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">
                         Tanggal Pulang <span class="text-error">*</span>
                     </label>
-                    <input name="return_date" value="{{ old('return_date', $suggestedReturnDate) }}" required
+                    <input name="return_date" value="{{ old('return_date', $suggestedReturnDate) }}" min="{{ now()->toDateString() }}" required
                            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-sm font-semibold focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20" type="date"/>
                     @error('return_date') <p class="text-xs text-error font-medium">{{ $message }}</p> @enderror
                 </div>
@@ -166,7 +166,7 @@
                     <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">
                         Harga / Peserta (Rp) <span class="text-error">*</span>
                     </label>
-                    <input name="price" value="{{ old('price', (int)$trip->price) }}" min="0" required
+                    <input name="price" value="{{ old('price', (int)$trip->price) }}" min="1" required
                            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-sm font-bold tabular-nums focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20" type="number"/>
                     @error('price') <p class="text-xs text-error font-medium">{{ $message }}</p> @enderror
                 </div>
@@ -215,16 +215,36 @@
                            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-sm font-medium focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20" type="time"/>
                 </div>
 
-                <div class="space-y-1.5">
-                    <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">Nama PIC Lapangan</label>
-                    <input name="pic_name" value="{{ old('pic_name', $trip->pic_name) }}"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-sm font-medium focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20" type="text"/>
+                <div class="md:col-span-2 space-y-1.5">
+                    <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">Tour Leader (Pemandu Lapangan)</label>
+                    <select id="select_tour_guide_dup" name="tour_guide_id" onchange="refreshGuideWarningDup()"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-on-surface text-sm font-semibold focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer">
+                        <option value="" data-name="" data-phone="" data-status="tersedia" data-trips="[]">-- Pilih Tour Leader --</option>
+                        @foreach($guides as $g)
+                            <option value="{{ $g->id }}"
+                                    data-name="{{ $g->name }}"
+                                    data-phone="{{ $g->phone }}"
+                                    data-status="{{ $g->status }}"
+                                    data-trips="{{ $g->tripPackages->map(fn ($t) => ['title' => $t->title, 'start' => $t->departure_at?->toIso8601String(), 'end' => $t->return_at?->toIso8601String()])->values()->toJson() }}"
+                                    {{ old('tour_guide_id', $trip->tour_guide_id) == $g->id ? 'selected' : '' }}
+                                    {{ $g->status === 'cuti_nonaktif' ? 'disabled class=text-outline' : '' }}>
+                                {{ $g->name }} — [{{ $g->specialist_area }}] &bull; {{ $g->availability_label }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <div id="guide_warning_dup" class="hidden mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"></div>
                 </div>
 
                 <div class="space-y-1.5">
-                    <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">Nomor WhatsApp PIC</label>
-                    <input name="pic_phone" value="{{ old('pic_phone', $trip->pic_phone) }}"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-sm font-medium focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20" type="text"/>
+                    <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">Nama PIC Lapangan (otomatis)</label>
+                    <input id="input_pic_name_dup" name="pic_name" value="{{ old('pic_name', $trip->pic_name) }}" readonly
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-on-surface-variant text-sm font-medium cursor-not-allowed focus:outline-none" type="text"/>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">Nomor WhatsApp PIC (otomatis)</label>
+                    <input id="input_pic_phone_dup" name="pic_phone" value="{{ old('pic_phone', $trip->pic_phone) }}" readonly
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container text-on-surface-variant text-sm font-medium cursor-not-allowed focus:outline-none" type="text"/>
                 </div>
 
                 <div class="md:col-span-2 space-y-1.5">
@@ -254,14 +274,36 @@
                             </div>
                         @endif
                         <div class="space-y-1">
-                            <input name="cover_image" accept="image/*"
+                            <input id="cover_image_input_dup" name="cover_image" accept="image/*"
                                    class="text-xs text-outline file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-surface-container-high file:text-on-surface hover:file:bg-surface-container" type="file"/>
                             <p class="text-[11px] text-outline">
                                 <em>Kosongkan jika ingin tetap menggunakan foto dari trip sebelumnya. Maksimal file 3MB.</em>
                             </p>
+                            <div id="cover_image_preview_wrap_dup" class="hidden pt-2">
+                                <p class="mb-1 text-[10px] font-bold uppercase tracking-wider text-primary">Foto baru (belum disimpan)</p>
+                                <div class="h-24 w-36 overflow-hidden rounded-xl border border-primary/40 bg-surface-container">
+                                    <img id="cover_image_preview_dup" alt="Pratinjau foto sampul baru" class="h-full w-full object-cover">
+                                </div>
+                            </div>
                         </div>
                     </div>
                     @error('cover_image') <p class="text-xs text-error font-medium">{{ $message }}</p> @enderror
+                </div>
+
+                <!-- Foto Galeri Tambahan -->
+                <div class="md:col-span-2 space-y-2 pt-2 border-t border-outline-variant/15">
+                    <label class="block text-xs font-bold text-inverse-surface uppercase tracking-wider">Foto Galeri Batch Baru (Opsional)</label>
+                    @if($trip->images->isNotEmpty())
+                        <p class="text-[11px] text-outline">
+                            {{ $trip->images->count() }} foto galeri dari batch sebelumnya akan <strong>disalin otomatis</strong>.
+                            Tambahkan foto baru di sini jika perlu.
+                        </p>
+                    @endif
+                    <input id="gallery_input_dup" name="gallery[]" accept="image/*" multiple
+                           class="text-xs text-outline file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-surface-container-high file:text-on-surface hover:file:bg-surface-container" type="file"/>
+                    <p class="text-[11px] text-outline">Maksimal 6 foto, 3MB per foto.</p>
+                    <div id="gallery_preview_dup" class="flex flex-wrap gap-2 pt-1"></div>
+                    @error('gallery') <p class="text-xs text-error font-medium">{{ $message }}</p> @enderror
                 </div>
             </div>
         </section>
@@ -288,4 +330,100 @@
         </div>
     </form>
 </div>
+
+<script>
+    function refreshGuideWarningDup() {
+        const select = document.getElementById('select_tour_guide_dup');
+        const nameInput = document.getElementById('input_pic_name_dup');
+        const phoneInput = document.getElementById('input_pic_phone_dup');
+        const warning = document.getElementById('guide_warning_dup');
+        if (!select || !warning) return;
+
+        const option = select.options[select.selectedIndex];
+        if (nameInput) nameInput.value = option.getAttribute('data-name') || '';
+        if (phoneInput) phoneInput.value = option.getAttribute('data-phone') || '';
+
+        let message = '';
+        const status = option.getAttribute('data-status');
+        if (select.value && status === 'cuti_nonaktif') {
+            message = 'Tour leader ini sedang cuti/nonaktif. Pilih guide lain.';
+        }
+
+        const departure = document.querySelector('[name="departure_date"]')?.value;
+        const departureTime = document.querySelector('[name="departure_time"]')?.value || '00:00';
+        const returnDate = document.querySelector('[name="return_date"]')?.value;
+        const returnTime = document.querySelector('[name="return_time"]')?.value || '23:59';
+
+        if (select.value && departure && returnDate) {
+            const start = new Date(departure + 'T' + departureTime + ':00');
+            const end = new Date(returnDate + 'T' + returnTime + ':59');
+            let trips = [];
+            try { trips = JSON.parse(option.getAttribute('data-trips') || '[]'); } catch (e) { trips = []; }
+
+            const clash = trips.find(function (trip) {
+                return trip.start && trip.end && start <= new Date(trip.end) && end >= new Date(trip.start);
+            });
+
+            if (clash) {
+                message = 'Tour leader sudah ditugaskan pada trip "' + clash.title + '". Jadwal bentrok, pilih guide lain atau ubah tanggal.';
+            }
+        }
+
+        warning.textContent = message;
+        warning.classList.toggle('hidden', !message);
+    }
+
+    ['departure_date', 'departure_time', 'return_date', 'return_time', 'tour_guide_id'].forEach(function (name) {
+        const element = document.querySelector('[name="' + name + '"]');
+        if (element) element.addEventListener('change', refreshGuideWarningDup);
+    });
+
+    refreshGuideWarningDup();
+
+    // Pratinjau langsung foto sampul batch baru.
+    (function () {
+        const input = document.getElementById('cover_image_input_dup');
+        const wrap = document.getElementById('cover_image_preview_wrap_dup');
+        const preview = document.getElementById('cover_image_preview_dup');
+        if (!input || !wrap || !preview) return;
+
+        input.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) {
+                wrap.classList.add('hidden');
+                preview.removeAttribute('src');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                preview.src = event.target.result;
+                wrap.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        });
+    })();
+
+    // Pratinjau banyak foto galeri sekaligus.
+    (function () {
+        const input = document.getElementById('gallery_input_dup');
+        const preview = document.getElementById('gallery_preview_dup');
+        if (!input || !preview) return;
+
+        input.addEventListener('change', function () {
+            preview.innerHTML = '';
+            Array.from(this.files || []).forEach(function (file) {
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    const img = document.createElement('img');
+                    img.src = event.target.result;
+                    img.alt = file.name;
+                    img.className = 'h-20 w-28 rounded-lg border border-outline-variant/30 object-cover';
+                    preview.appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+    })();
+</script>
 @endsection

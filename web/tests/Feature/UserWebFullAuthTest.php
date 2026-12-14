@@ -43,7 +43,7 @@ class UserWebFullAuthTest extends TestCase
         $admin = User::create([
             'name' => 'Admin User',
             'email' => 'admin-switch@example.com',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('Password123!'),
             'role' => 'admin',
             'is_active' => true,
         ]);
@@ -66,7 +66,7 @@ class UserWebFullAuthTest extends TestCase
         $user = User::create([
             'name' => 'Regular User',
             'email' => 'user-switch@example.com',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('Password123!'),
             'role' => 'user',
             'is_active' => true,
         ]);
@@ -84,7 +84,7 @@ class UserWebFullAuthTest extends TestCase
         $this->get(route('admin.login'))->assertOk();
     }
 
-    public function test_google_registration_requires_otp_before_creating_account(): void
+    public function test_google_registration_creates_account_without_otp(): void
     {
         config([
             'services.google.client_id' => 'web-client-id',
@@ -115,31 +115,18 @@ class UserWebFullAuthTest extends TestCase
         $this->get(route('auth.google.callback', [
             'code' => 'authorization-code',
             'state' => $state,
-        ]))->assertRedirect(route('otp.verify.form'));
-
-        $this->assertSame('google-new@example.com', session('otp_email'));
-        $this->assertSame('register', session('otp_action'));
-        $this->assertDatabaseMissing('users', ['email' => 'google-new@example.com']);
-
-        $otp = OtpCode::where('email', 'google-new@example.com')->latest('id')->first();
-        $this->assertNotNull($otp);
-        $otp->update(['code_hash' => Hash::make('888999')]);
-
-        $verifyResponse = $this->post(route('otp.verify'), [
-            'email' => 'google-new@example.com',
-            'code' => '888999',
-        ]);
-
-        $verifyResponse->assertRedirect(route('user.dashboard'));
+        ]))->assertRedirect(route('user.dashboard'));
 
         $user = User::where('email', 'google-new@example.com')->first();
         $this->assertNotNull($user);
         $this->assertEquals('google-user-otp-register', $user->google_id);
         $this->assertEquals('Google New User', $user->name);
         $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseCount('otp_codes', 0);
+        Mail::assertNothingSent();
     }
 
-    public function test_google_login_keeps_email_otp_verification_for_existing_accounts(): void
+    public function test_google_login_does_not_need_email_otp_for_existing_accounts(): void
     {
         config([
             'services.google.client_id' => 'web-client-id',
@@ -173,21 +160,12 @@ class UserWebFullAuthTest extends TestCase
         $this->get(route('auth.google.callback', [
             'code' => 'authorization-code',
             'state' => $state,
-        ]))->assertRedirect(route('otp.verify.form'));
-
-        $this->assertGuest();
-        $this->assertSame('login', session('otp_action'));
-        $otp = OtpCode::where('email', 'existing@example.com')->latest('id')->first();
-        $this->assertNotNull($otp);
-        $otp->update(['code_hash' => Hash::make('654321')]);
-
-        $this->post(route('otp.verify'), [
-            'email' => 'existing@example.com',
-            'code' => '654321',
-        ])->assertRedirect(route('user.dashboard'));
+        ]))->assertRedirect(route('user.dashboard'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('google-existing-user', $user->fresh()->google_id);
+        $this->assertDatabaseCount('otp_codes', 0);
+        Mail::assertNothingSent();
     }
 
     public function test_google_callback_rejects_an_invalid_oauth_state(): void
@@ -218,8 +196,8 @@ class UserWebFullAuthTest extends TestCase
             'first_name' => 'Budi',
             'last_name' => 'Santoso',
             'email' => 'budi@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ]);
 
         // Harus diarahkan ke halaman OTP terlebih dahulu
@@ -242,7 +220,7 @@ class UserWebFullAuthTest extends TestCase
         $user = User::where('email', 'budi@example.com')->first();
         $this->assertNotNull($user);
         $this->assertEquals('Budi Santoso', $user->name);
-        $this->assertTrue(Hash::check('password123', $user->password));
+        $this->assertTrue(Hash::check('Password123!', $user->password));
         $this->assertEquals('user', $user->role);
         $this->assertAuthenticatedAs($user);
     }
@@ -252,8 +230,8 @@ class UserWebFullAuthTest extends TestCase
         $this->post('/register', [
             'first_name' => 'Budi',
             'email' => 'budi-single@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ])->assertRedirect(route('otp.verify.form'));
 
         $this->assertSame('Budi', session('pending_registration.name'));
@@ -326,12 +304,12 @@ class UserWebFullAuthTest extends TestCase
         $this->actingAs($user)
             ->put(route('user.profile.password'), [
                 'code' => '123456',
-                'password' => 'new-secure-password',
-                'password_confirmation' => 'new-secure-password',
+                'password' => 'New-Secure9!',
+                'password_confirmation' => 'New-Secure9!',
             ])
             ->assertRedirect();
 
-        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('New-Secure9!', $user->fresh()->password));
     }
 
     public function test_web_password_change_still_requires_the_current_password(): void
@@ -353,12 +331,12 @@ class UserWebFullAuthTest extends TestCase
         $this->actingAs($user)
             ->put(route('user.profile.password'), [
                 'current_password' => 'old-password',
-                'password' => 'new-secure-password',
-                'password_confirmation' => 'new-secure-password',
+                'password' => 'New-Secure9!',
+                'password_confirmation' => 'New-Secure9!',
             ])
             ->assertRedirect();
 
-        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('New-Secure9!', $user->fresh()->password));
     }
 
     public function test_user_can_access_dashboard_and_book_trip(): void
@@ -366,7 +344,7 @@ class UserWebFullAuthTest extends TestCase
         $user = User::create([
             'name' => 'Pendaki Hebat',
             'email' => 'pendaki@example.com',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('Password123!'),
             'role' => 'user',
             'is_active' => true,
         ]);
@@ -374,7 +352,7 @@ class UserWebFullAuthTest extends TestCase
         $admin = User::create([
             'name' => 'Admin User',
             'email' => 'admin@example.com',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('Password123!'),
             'role' => 'admin',
             'is_active' => true,
         ]);
@@ -419,7 +397,7 @@ class UserWebFullAuthTest extends TestCase
         // 3. Submit Registration
         $registerResponse = $this->actingAs($user)->post(route('user.trip.register.post', $trip->slug), [
             'participant_name' => 'Pendaki Hebat',
-            'nik' => '3201010101010001',
+            'nik' => '3201010101900001',
             'phone' => '081234567890',
             'emergency_name' => 'Keluarga Pendaki',
             'emergency_phone' => '089876543210',
@@ -428,7 +406,7 @@ class UserWebFullAuthTest extends TestCase
         $registration = TripRegistration::where('user_id', $user->id)->first();
         $this->assertNotNull($registration);
         $this->assertEquals('menunggu_bayar', $registration->status);
-        $this->assertEquals('3201010101010001', $registration->nik);
+        $this->assertEquals('3201010101900001', $registration->nik);
 
         $registerResponse->assertRedirect(route('user.bookings.show', $registration));
 

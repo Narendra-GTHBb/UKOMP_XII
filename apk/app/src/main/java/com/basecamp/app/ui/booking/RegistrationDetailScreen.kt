@@ -58,12 +58,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil.compose.AsyncImage
 import com.basecamp.app.ui.components.ErrorBox
 import com.basecamp.app.ui.components.Fmt
 import com.basecamp.app.ui.components.LoadingBox
+import com.basecamp.app.ui.components.PaymentCountdown
+import com.basecamp.app.ui.components.TicketQrCode
+import com.basecamp.app.ui.components.rememberRemainingSeconds
+import com.basecamp.app.util.TicketLink
 import com.basecamp.app.ui.theme.OceanPrimary
 import com.basecamp.app.ui.theme.OceanSecondary
 import com.basecamp.app.ui.theme.OceanSurfaceContainer
@@ -88,6 +95,15 @@ fun RegistrationDetailScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+
+    // Saat kembali dari aplikasi pembayaran, sinkronkan status otomatis.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        state.registration?.let { registration ->
+            if (registration.status == "menunggu_bayar") {
+                onCheckPayment(registration.id)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -136,7 +152,16 @@ fun RegistrationDetailScreen(
                 val trip = reg.tripPackage
                 val isPaid = reg.status == "terdaftar"
                 val isWaiting = reg.status == "menunggu_bayar"
+                val remainingSeconds = rememberRemainingSeconds(reg.expiresAt)
+                val paymentExpired = isWaiting && !reg.expiresAt.isNullOrBlank() && remainingSeconds <= 0
                 var ticketVisible by remember(reg.id) { mutableStateOf(false) }
+
+                // URL verifikasi tiket = path dari server + host API yang sedang aktif,
+                // agar QR tetap terbuka di emulator, HP fisik, maupun domain produksi.
+                val ticketUrl = remember(reg.ticketVerifyPath, reg.ticketVerifyUrl) {
+                    TicketLink.absoluteUrl(com.basecamp.app.BuildConfig.API_BASE_URL, reg.ticketVerifyPath)
+                        ?: reg.ticketVerifyUrl
+                }
 
                 Column(
                     modifier = Modifier
@@ -204,6 +229,41 @@ fun RegistrationDetailScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = OceanTextPrimary,
                                 )
+                                if (reg.refundStatus == "perlu_refund") {
+                                    Spacer(Modifier.height(8.dp))
+                                    Surface(color = Color(0xFFFFF8E7), shape = RoundedCornerShape(10.dp)) {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                                            Text(
+                                                text = "Refund Sedang Diproses",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = StatusWarning,
+                                            )
+                                            Text(
+                                                text = "Trip dibatalkan oleh penyelenggara. Pembayaran Anda tercatat dan akan dikembalikan oleh tim Tripwise.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = OceanTextPrimary,
+                                            )
+                                        }
+                                    }
+                                } else if (reg.refundStatus == "sudah_refund") {
+                                    Spacer(Modifier.height(8.dp))
+                                    Surface(color = Color(0xFFE2F7EF), shape = RoundedCornerShape(10.dp)) {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                                            Text(
+                                                text = "Refund Selesai",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF00685D),
+                                            )
+                                            Text(
+                                                text = "Dana sudah dikembalikan" + (reg.refundedAt?.take(10)?.let { " pada $it" } ?: "") + ".",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = OceanTextPrimary,
+                                            )
+                                        }
+                                    }
+                                }
                                 if (isPaid) {
                                     Text(
                                         text = "Pembayaran telah diverifikasi secara otomatis oleh Midtrans.",
@@ -220,12 +280,20 @@ fun RegistrationDetailScreen(
                                                 Spacer(Modifier.width(5.dp))
                                                 Text("Garansi Kursi Terjamin", style = MaterialTheme.typography.labelMedium, color = OceanTextMuted)
                                             }
-                                            Text("1 Pax Dewasa", style = MaterialTheme.typography.labelMedium, color = OceanSecondary, fontWeight = FontWeight.Bold)
+                                            Text("${reg.paxCount} Pax", style = MaterialTheme.typography.labelMedium, color = OceanSecondary, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+
+                    if (isWaiting) {
+                        PaymentCountdown(
+                            expiresAt = reg.expiresAt,
+                            status = reg.status,
+                            onExpired = { onCheckPayment(reg.id) },
+                        )
                     }
 
                     if (isPaid) {
@@ -300,7 +368,21 @@ fun RegistrationDetailScreen(
 
                             DetailInfoRow(Icons.Filled.CalendarMonth, "Jadwal Keberangkatan", "${trip?.departureDate ?: "-"}${trip?.departureTime?.let { " ${it.take(5)}" } ?: ""} - ${trip?.returnDate ?: "-"}${trip?.returnTime?.let { " ${it.take(5)}" } ?: ""}", trip?.meetingTime?.let { "Pukul $it WIB" })
                             DetailInfoRow(Icons.Filled.LocationOn, "Titik Kumpul", trip?.meetingPoint ?: "Lokasi akan dikonfirmasi Tour Leader", null)
-                            DetailInfoRow(Icons.Filled.Person, "Data Peserta Terdaftar", reg.participantName, "No. WhatsApp: ${reg.phone}")
+                            if (reg.passengers.isNotEmpty()) {
+                                reg.passengers.forEachIndexed { index, passenger ->
+                                    DetailInfoRow(
+                                        Icons.Filled.Person,
+                                        if (passenger.isLead) "Peserta ${index + 1} (utama)" else "Peserta ${index + 1}",
+                                        passenger.name,
+                                        listOfNotNull(
+                                            passenger.nikMasked?.let { "NIK $it" },
+                                            passenger.phone,
+                                        ).joinToString(" • ").ifBlank { null },
+                                    )
+                                }
+                            } else {
+                                DetailInfoRow(Icons.Filled.Person, "Data Peserta Terdaftar", reg.participantName, "No. WhatsApp: ${reg.phone}")
+                            }
 
                             if (isPaid) {
                                 Button(
@@ -329,6 +411,45 @@ fun RegistrationDetailScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text("TRIPWISE • E-TIKET RESMI", style = MaterialTheme.typography.labelMedium, color = OceanPrimary, fontWeight = FontWeight.Bold)
+
+                                if (ticketUrl != null) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Surface(
+                                            color = Color.White,
+                                            shape = RoundedCornerShape(12.dp),
+                                            shadowElevation = 1.dp,
+                                        ) {
+                                            TicketQrCode(
+                                                content = ticketUrl,
+                                                size = 200.dp,
+                                                modifier = Modifier.padding(10.dp),
+                                            )
+                                        }
+                                        Text(
+                                            "Tunjukkan QR ini ke koordinator di titik kumpul.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = OceanTextMuted,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Text(
+                                            "Hasil pindai membuka halaman verifikasi resmi tiket Anda.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = OceanTextMuted,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        "QR verifikasi belum tersedia. Tunjukkan kode registrasi kepada koordinator.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OceanTextMuted,
+                                    )
+                                }
+
                                 Text(trip?.title ?: "Paket Open Trip", style = MaterialTheme.typography.titleLarge, color = OceanTextPrimary, fontWeight = FontWeight.Bold)
                                 Text(
                                     "${trip?.destination ?: "-"} • ${trip?.duration ?: "-"}",
@@ -336,7 +457,10 @@ fun RegistrationDetailScreen(
                                     color = OceanTextMuted,
                                 )
                                 TicketInfo("Kode registrasi", reg.registrationCode)
-                                TicketInfo("Nama peserta", reg.participantName)
+                                TicketInfo("Jumlah peserta", "${reg.paxCount} pax")
+                                reg.passengers.forEachIndexed { index, passenger ->
+                                    TicketInfo("Peserta ${index + 1}", passenger.name)
+                                }
                                 TicketInfo("Nomor telepon", reg.phone)
                                 TicketInfo(
                                     "Tanggal keberangkatan",
@@ -368,11 +492,15 @@ fun RegistrationDetailScreen(
                     if (isWaiting) {
                         Button(
                             onClick = { onPayClick(reg.id) },
+                            enabled = !paymentExpired,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = OceanPrimary),
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                         ) {
-                            Text("Bayar Sekarang", fontWeight = FontWeight.Bold)
+                            Text(
+                                if (paymentExpired) "Waktu Pembayaran Habis" else "Bayar Sekarang",
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                         OutlinedButton(
                             onClick = { onCheckPayment(reg.id) },

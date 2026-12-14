@@ -2,10 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\OtpCode;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class UserWebOtpTest extends TestCase
@@ -41,37 +38,16 @@ class UserWebOtpTest extends TestCase
         $this->assertCount(6, $digitInputs[0]);
     }
 
-    public function test_can_request_otp_and_verify_to_auto_register_and_login(): void
+    public function test_otp_cannot_be_requested_without_a_password_login_session(): void
     {
-        // 1. Request OTP
-        $response = $this->post('/otp/send', [
+        $response = $this->from('/login')->post('/otp/send', [
             'email' => 'calon_peserta@test.com',
         ]);
 
-        $response->assertRedirect(route('otp.verify.form'));
-        $this->assertEquals('calon_peserta@test.com', session('otp_email'));
+        $response->assertRedirect('/login')
+            ->assertSessionHasErrors('email');
 
-        // Ambil kode OTP dari database
-        $otp = OtpCode::where('email', 'calon_peserta@test.com')->latest('id')->first();
-        $this->assertNotNull($otp);
-
-        // Simulasi hash kode '123456'
-        $otp->update(['code_hash' => Hash::make('123456')]);
-
-        // 2. Submit verifikasi OTP
-        $verifyResponse = $this->post('/otp/verify', [
-            'email' => 'calon_peserta@test.com',
-            'code' => '123456',
-        ]);
-
-        $verifyResponse->assertRedirect(route('user.dashboard'));
-
-        // Buktikan user otomatis terdaftar (Register via OTP)
-        $user = User::where('email', 'calon_peserta@test.com')->first();
-        $this->assertNotNull($user);
-        $this->assertEquals('user', $user->role);
-
-        // Buktikan user sedang authenticated
-        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseCount('otp_codes', 0);
+        $this->assertDatabaseMissing('users', ['email' => 'calon_peserta@test.com']);
     }
 }

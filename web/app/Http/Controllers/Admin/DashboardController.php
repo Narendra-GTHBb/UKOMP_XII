@@ -25,8 +25,8 @@ class DashboardController extends Controller
             ->whereYear('paid_at', $currentYear)
             ->sum('amount');
 
-        // Total refund bulan ini
-        $monthlyRefunds = TripRegistration::whereNotNull('refund_status')
+        // Total refund bulan ini (hanya yang benar-benar sudah ditransfer).
+        $monthlyRefunds = TripRegistration::where('refund_status', 'sudah_refund')
             ->whereMonth('refunded_at', $currentMonth)
             ->whereYear('refunded_at', $currentYear)
             ->sum('amount');
@@ -35,7 +35,7 @@ class DashboardController extends Controller
 
         // Pendapatan keseluruhan (All-Time Lunas)
         $allTimeGrossRevenue = TripRegistration::where('status', 'terdaftar')->sum('amount');
-        $allTimeRefunds = TripRegistration::whereNotNull('refund_status')->sum('amount');
+        $allTimeRefunds = TripRegistration::where('refund_status', 'sudah_refund')->sum('amount');
         $netTotalRevenue = max(0, $allTimeGrossRevenue - $allTimeRefunds);
 
         // Total metrik operasional realtime
@@ -43,9 +43,9 @@ class DashboardController extends Controller
         $upcomingTripsCount = TripPackage::open()->count();
         $totalReservations = TripRegistration::count();
         $pendingOrders = TripRegistration::where('status', 'menunggu_bayar')->count();
-        $confirmedOrders = TripRegistration::where('status', 'terdaftar')->count();
+        $confirmedOrders = TripRegistration::where('status', 'terdaftar')->sum('pax_count');
         $cancelledOrders = TripRegistration::whereIn('status', ['dibatalkan', 'kadaluarsa'])->count();
-        $totalRegisteredParticipants = $confirmedOrders;
+        $totalRegisteredParticipants = (int) $confirmedOrders;
 
         // Destinasi Terpopuler (Top Trip Real-time)
         $topTrip = TripPackage::published()->open()->withCount(['registrations' => function ($q) {

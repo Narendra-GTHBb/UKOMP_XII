@@ -4,12 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\TourGuide;
+use App\Services\ActivityLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TourGuideController extends Controller
 {
+    public function __construct(
+        protected ActivityLogService $activityLog,
+    ) {}
+
     public function index(Request $request): View
     {
         $status = $request->query('status');
@@ -47,7 +52,9 @@ class TourGuideController extends Controller
             'notes' => ['nullable', 'string'],
         ]);
 
-        TourGuide::create($validated);
+        $guide = TourGuide::create($validated);
+
+        $this->activityLog->record('guide.created', "Tour guide \"{$guide->name}\" ({$guide->specialist_area}) ditambahkan.");
 
         return redirect()->route('admin.guides.index')->with('success', 'Tour guide baru berhasil ditambahkan.');
     }
@@ -65,6 +72,8 @@ class TourGuideController extends Controller
 
         $guide->update($validated);
 
+        $this->activityLog->record('guide.updated', "Data tour guide \"{$guide->name}\" diperbarui (status: {$guide->status}).");
+
         return redirect()->route('admin.guides.index')->with('success', "Data pemandu \"{$guide->name}\" berhasil diperbarui.");
     }
 
@@ -76,7 +85,10 @@ class TourGuideController extends Controller
             return redirect()->back()->with('error', 'Pemandu tidak dapat dihapus karena masih ditugaskan pada paket trip aktif.');
         }
 
+        $guideName = $guide->name;
         $guide->delete();
+
+        $this->activityLog->record('guide.deleted', "Tour guide \"{$guideName}\" dihapus dari sistem.");
 
         return redirect()->route('admin.guides.index')->with('success', 'Pemandu berhasil dihapus dari sistem.');
     }

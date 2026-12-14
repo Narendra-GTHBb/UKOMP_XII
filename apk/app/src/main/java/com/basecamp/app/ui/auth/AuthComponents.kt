@@ -336,6 +336,7 @@ fun AuthGoogleButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    text: String = "Lanjutkan dengan Google",
 ) {
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
@@ -352,7 +353,7 @@ fun AuthGoogleButton(
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            text = if (loading) "Menghubungkan Google..." else "Lanjutkan dengan Google",
+            text = if (loading) "Menghubungkan Google..." else text,
             fontWeight = FontWeight.SemiBold,
         )
     }

@@ -101,11 +101,18 @@
             <td class="meta-label">Jadwal Trip</td>
             <td>: {{ $trip->departure_date->format('d M Y') }} s/d {{ $trip->return_date->format('d M Y') }}</td>
             <td class="meta-label">Total Peserta Lunas</td>
-            <td>: <strong>{{ $participants->count() }} orang</strong> (Kuota: {{ $trip->quota }})</td>
+            <td>: <strong>{{ $participants->sum('pax_count') }} orang</strong> (Kuota: {{ $trip->quota }})</td>
         </tr>
     </table>
 
     <table class="manifest">
+        @if($trip->status === 'dibatalkan')
+            <tr>
+                <td colspan="7" style="background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 10px 14px; font-weight: bold; font-size: 12px;">
+                    TRIP INI SUDAH DIBATALKAN — daftar peserta lunas tidak lagi dicetak. Peserta yang sudah membayar ditandai perlu refund di halaman pendaftaran trip.
+                </td>
+            </tr>
+        @endif
         <thead>
             <tr>
                 <th class="text-center" style="width: 30px;">No</th>
@@ -118,19 +125,27 @@
             </tr>
         </thead>
         <tbody>
-            @forelse($participants as $index => $p)
-                <tr>
-                    <td class="text-center">{{ $index + 1 }}</td>
-                    <td class="font-mono">{{ $p->registration_code }}</td>
-                    <td><strong>{{ $p->participant_name }}</strong></td>
-                    <td class="font-mono">{{ $p->nik }}</td>
-                    <td class="font-mono">{{ $p->phone }}</td>
-                    <td>
-                        {{ $p->emergency_name }}<br>
-                        <span class="font-mono" style="font-size: 10px; color: #57534e;">{{ $p->emergency_phone }}</span>
-                    </td>
-                    <td></td>
-                </tr>
+            @php $rowNumber = 0; @endphp
+            @forelse($participants as $registration)
+                @foreach($registration->passengerList() as $passenger)
+                    @php $rowNumber++; @endphp
+                    <tr>
+                        <td class="text-center">{{ $rowNumber }}</td>
+                        <td class="font-mono">{{ $registration->registration_code }}</td>
+                        <td><strong>{{ $passenger['name'] }}</strong>@if($passenger['is_lead']) <span style="font-size: 10px; color: #57534e;">(utama)</span>@endif</td>
+                        <td class="font-mono">{{ $passenger['nik'] }}</td>
+                        <td class="font-mono">{{ $passenger['phone'] }}</td>
+                        <td>
+                            @if($passenger['is_lead'])
+                                {{ $registration->emergency_name }}<br>
+                                <span class="font-mono" style="font-size: 10px; color: #57534e;">{{ $registration->emergency_phone }}</span>
+                            @else
+                                -
+                            @endif
+                        </td>
+                        <td></td>
+                    </tr>
+                @endforeach
             @empty
                 <tr>
                     <td colspan="7" class="text-center" style="padding: 20px;">Belum ada peserta berstatus lunas terdaftar untuk trip ini.</td>

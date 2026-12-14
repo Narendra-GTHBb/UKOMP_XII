@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\ActivityLogService;
+use App\Services\TurnstileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +14,11 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        protected TurnstileService $turnstileService,
+        protected ActivityLogService $activityLog,
+    ) {}
+
     /**
      * Tampilkan halaman login khusus admin.
      */
@@ -32,7 +39,14 @@ class AuthController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'turnstile_token' => ['nullable', 'string', 'max:2048'],
         ]);
+
+        if (! $this->turnstileService->verify($validated['turnstile_token'] ?? null, $request->ip())) {
+            throw ValidationException::withMessages([
+                'turnstile_token' => 'Verifikasi keamanan gagal. Silakan ulangi CAPTCHA.',
+            ]);
+        }
 
         $throttleKey = 'admin-login:'.$request->ip().'|'.strtolower($validated['email']);
 
@@ -46,6 +60,11 @@ class AuthController extends Controller
         if (Auth::attempt(['email' => $validated['email'], 'password' => $validated['password'], 'role' => 'admin', 'is_active' => true], $request->boolean('remember'))) {
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
+
+            $this->activityLog->record(
+                'admin.login',
+                Auth::user()->name.' masuk ke panel admin dari IP '.$request->ip().'.'
+            );
 
             return redirect()->intended(route('admin.dashboard'));
         }
@@ -62,6 +81,12 @@ class AuthController extends Controller
      */
     public function logout(Request $request): RedirectResponse
     {
+        // Catat sebelum sesi dihapus agar pelaku masih terbaca.
+        $admin = Auth::user();
+        if ($admin) {
+            $this->activityLog->record('admin.logout', $admin->name.' keluar dari panel admin.', actorId: $admin->id);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

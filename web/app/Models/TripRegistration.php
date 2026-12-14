@@ -22,6 +22,8 @@ class TripRegistration extends Model
         'emergency_name',
         'emergency_phone',
         'amount',
+        'pax_count',
+        'passengers',
         'status',
         'expires_at',
         'paid_at',
@@ -33,6 +35,8 @@ class TripRegistration extends Model
     {
         return [
             'nik' => 'encrypted',
+            'passengers' => 'encrypted:array',
+            'pax_count' => 'integer',
             'amount' => 'decimal:2',
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -53,6 +57,30 @@ class TripRegistration extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    /**
+     * Daftar seluruh peserta dalam satu order: peserta utama + tambahan.
+     */
+    public function passengerList(): array
+    {
+        $passengers = [[
+            'name' => $this->participant_name,
+            'nik' => $this->nik,
+            'phone' => $this->phone,
+            'is_lead' => true,
+        ]];
+
+        foreach ($this->passengers ?? [] as $passenger) {
+            $passengers[] = [
+                'name' => $passenger['name'] ?? '-',
+                'nik' => $passenger['nik'] ?? '-',
+                'phone' => $passenger['phone'] ?? '-',
+                'is_lead' => false,
+            ];
+        }
+
+        return $passengers;
     }
 
     public function latestTransaction(): HasOne

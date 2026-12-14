@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,6 +144,19 @@ fun TripDetailScreen(
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
 
+                // Galeri: cover utama + foto tambahan, tanpa duplikasi URL.
+                val galleryImages = remember(trip.id, trip.coverImage, trip.images) {
+                    buildList {
+                        trip.coverImage?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        trip.images.forEach { image ->
+                            if (image.url.isNotBlank() && !contains(image.url)) {
+                                add(image.url)
+                            }
+                        }
+                    }
+                }
+                val galleryPager = rememberPagerState(pageCount = { maxOf(1, galleryImages.size) })
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -148,13 +164,45 @@ fun TripDetailScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Box(modifier = Modifier.fillMaxWidth().height(240.dp).background(OceanSurfaceContainerLow)) {
-                        AsyncImage(
-                            model = trip.coverImage,
-                            contentDescription = trip.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        if (galleryImages.isNotEmpty()) {
+                            HorizontalPager(
+                                state = galleryPager,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { page ->
+                                AsyncImage(
+                                    model = galleryImages[page],
+                                    contentDescription = "${trip.title} - foto ${page + 1}",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        } else {
+                            AsyncImage(
+                                model = null,
+                                contentDescription = trip.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
                         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+
+                        if (galleryImages.size > 1) {
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                            ) {
+                                Text(
+                                    text = "${galleryPager.currentPage + 1}/${galleryImages.size}",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -171,7 +219,7 @@ fun TripDetailScreen(
                                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.Schedule, contentDescription = null, tint = OceanPrimary, modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(5.dp))
-                                    Text("3 Hari 2 Malam", color = OceanTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(trip.duration ?: "-", color = OceanTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

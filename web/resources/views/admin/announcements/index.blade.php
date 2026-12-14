@@ -55,6 +55,26 @@
                         </form>
                     </div>
                     <p class="text-xs text-stone-600 whitespace-pre-line leading-relaxed">{{ $ann->body }}</p>
+                    <details class="pt-2 border-t border-stone-50">
+                        <summary class="cursor-pointer text-xs font-semibold text-primary-600 hover:text-primary-800">Edit pengumuman</summary>
+                        <form action="{{ route('admin.trips.announcements.update', [$trip, $ann]) }}" method="POST" class="mt-3 space-y-3 rounded-lg bg-stone-50 p-3">
+                            @csrf
+                            @method('PUT')
+                            <div>
+                                <label class="block text-[11px] font-semibold text-stone-700 uppercase tracking-wider mb-1">Judul</label>
+                                <input type="text" name="title" required value="{{ $ann->title }}" maxlength="255"
+                                       class="w-full px-3 py-2 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-stone-700 uppercase tracking-wider mb-1">Isi Pesan</label>
+                                <textarea name="body" rows="4" required
+                                          class="w-full px-3 py-2 rounded-lg border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">{{ $ann->body }}</textarea>
+                            </div>
+                            <button type="submit" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+                                Simpan Perubahan
+                            </button>
+                        </form>
+                    </details>
                     <p class="text-[11px] text-stone-400 pt-2 border-t border-stone-50">
                         Diterbitkan pada {{ $ann->created_at->format('d M Y, H:i') }} WIB
                     </p>

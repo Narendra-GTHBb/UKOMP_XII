@@ -5,11 +5,17 @@ import com.basecamp.app.data.local.TokenStore
 import com.basecamp.app.data.remote.ApiService
 import com.basecamp.app.data.remote.dto.AuthData
 import com.basecamp.app.data.remote.dto.CompleteProfileRequest
+import com.basecamp.app.data.remote.dto.ForgotPasswordRequest
 import com.basecamp.app.data.remote.dto.GoogleLoginRequest
 import com.basecamp.app.data.remote.dto.GoogleAuthResult
-import com.basecamp.app.data.remote.dto.GoogleRegistrationVerifyRequest
-import com.basecamp.app.data.remote.dto.OtpRequest
+import com.basecamp.app.data.remote.dto.LoginOtpResendRequest
+import com.basecamp.app.data.remote.dto.LoginRequest
+import com.basecamp.app.data.remote.dto.OtpResendRequest
 import com.basecamp.app.data.remote.dto.OtpVerifyRequest
+import com.basecamp.app.data.remote.dto.PasswordResetRequest
+import com.basecamp.app.data.remote.dto.PasswordResetStartResult
+import com.basecamp.app.data.remote.dto.PasswordResetVerifyRequest
+import com.basecamp.app.data.remote.dto.PasswordResetVerifyResult
 import com.basecamp.app.data.remote.dto.PasswordUpdateRequest
 import com.basecamp.app.data.remote.dto.RegisterRequest
 import com.basecamp.app.data.remote.dto.RegistrationStartResult
@@ -22,9 +28,34 @@ class AuthRepository(
     private val tokenStore: TokenStore,
 ) : BaseRepository(tokenStore) {
 
-    /** Minta kode OTP 6 digit dikirim ke email */
-    suspend fun requestOtp(email: String): ApiResult<Unit> {
-        return safeCall { api.requestOtp(OtpRequest(email.trim().lowercase())) }
+    /** Verifikasi email + password, lalu minta kode OTP 6 digit. */
+    suspend fun login(email: String, password: String, turnstileToken: String? = null): ApiResult<Unit> {
+        return safeCall {
+            api.login(
+                LoginRequest(
+                    email = email.trim().lowercase(),
+                    password = password,
+                    turnstileToken = turnstileToken,
+                ),
+            )
+        }
+    }
+
+    /** Kirim ulang OTP hanya untuk pendaftaran yang belum selesai. */
+    suspend fun resendRegistrationOtp(token: String): ApiResult<Unit> {
+        return safeCall { api.resendRegistrationOtp(OtpResendRequest(token)) }
+    }
+
+    /** Kirim ulang OTP login setelah password diverifikasi. */
+    suspend fun resendLoginOtp(email: String, password: String): ApiResult<Unit> {
+        return safeCall {
+            api.resendLoginOtp(
+                LoginOtpResendRequest(
+                    email = email.trim().lowercase(),
+                    password = password,
+                ),
+            )
+        }
     }
 
     /** Verifikasi OTP dan simpan token Sanctum jika sukses */
@@ -43,6 +74,7 @@ class AuthRepository(
         email: String,
         password: String,
         confirmation: String,
+        turnstileToken: String? = null,
     ): ApiResult<RegistrationStartResult> = safeCall {
         api.register(
             RegisterRequest(
@@ -51,6 +83,7 @@ class AuthRepository(
                 email = email.trim().lowercase(),
                 password = password,
                 passwordConfirmation = confirmation,
+                turnstileToken = turnstileToken,
             )
         )
     }
@@ -72,7 +105,7 @@ class AuthRepository(
 
     suspend fun loginWithGoogle(idToken: String): ApiResult<GoogleAuthResult> {
         val result = safeCall { api.googleLogin(GoogleLoginRequest(idToken)) }
-        if (result is ApiResult.Success && !result.data.registrationRequired) {
+        if (result is ApiResult.Success) {
             val user = result.data.user
                 ?: return ApiResult.Error("Respons login Google dari server tidak lengkap.")
             val token = result.data.token
@@ -82,13 +115,35 @@ class AuthRepository(
         return result
     }
 
-    suspend fun verifyGoogleRegistration(
-        registrationToken: String,
+    suspend fun forgotPassword(email: String): ApiResult<PasswordResetStartResult> {
+        return safeCall { api.forgotPassword(ForgotPasswordRequest(email.trim().lowercase())) }
+    }
+
+    suspend fun verifyPasswordResetOtp(
+        email: String,
         code: String,
+    ): ApiResult<PasswordResetVerifyResult> {
+        return safeCall {
+            api.verifyPasswordResetOtp(
+                PasswordResetVerifyRequest(email.trim().lowercase(), code.trim()),
+            )
+        }
+    }
+
+    suspend fun resetPassword(
+        email: String,
+        resetToken: String,
+        password: String,
+        confirmation: String,
     ): ApiResult<AuthData> {
         val result = safeCall {
-            api.verifyGoogleRegistration(
-                GoogleRegistrationVerifyRequest(registrationToken, code.trim()),
+            api.resetPassword(
+                PasswordResetRequest(
+                    email = email.trim().lowercase(),
+                    resetToken = resetToken,
+                    password = password,
+                    passwordConfirmation = confirmation,
+                ),
             )
         }
         if (result is ApiResult.Success) {

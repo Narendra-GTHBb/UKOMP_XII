@@ -36,5 +36,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('otp-verify', function (Request $request) {
             return Limit::perMinute(10)->by('otp-verify:'.$request->ip());
         });
+
+        // Login APK: batasi percobaan per IP agar password tidak bisa ditebak.
+        RateLimiter::for('api-login', function (Request $request) {
+            return [
+                Limit::perMinute(5)->by('api-login:'.$request->ip()),
+                Limit::perHour(50)->by('api-login:'.$request->ip()),
+            ];
+        });
     }
 }

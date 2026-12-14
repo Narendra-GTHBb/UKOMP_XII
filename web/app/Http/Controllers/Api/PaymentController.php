@@ -35,6 +35,15 @@ class PaymentController extends Controller
                 ], 422);
             }
 
+            if ($registration->status === 'menunggu_bayar' && $registration->expires_at?->isPast()) {
+                $registration->update(['status' => 'kadaluarsa']);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Waktu pembayaran telah habis. Silakan daftar ulang untuk trip ini.',
+                ], 422);
+            }
+
             $paymentData = $this->paymentService->createSnapToken($registration, $paymentMethod);
 
             return response()->json([
@@ -80,6 +89,16 @@ class PaymentController extends Controller
                 'success' => false,
                 'message' => 'Akses ditolak.',
             ], 403);
+        }
+
+        if ($registration->status === 'menunggu_bayar' && $registration->expires_at?->isPast()) {
+            $registration->update(['status' => 'kadaluarsa']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Waktu pembayaran telah habis. Slot Anda telah dilepas.',
+                'data' => ['status' => 'kadaluarsa'],
+            ]);
         }
 
         $result = $this->paymentService->syncStatus($registration);

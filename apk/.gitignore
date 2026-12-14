@@ -14,3 +14,6 @@
 .cxx
 local.properties
 .kotlin
+
+# Keystore & kredensial signing release (jangan pernah di-commit)
+/keystore/

@@ -83,12 +83,6 @@ fun AnnouncementScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = OceanPrimary, shape = RoundedCornerShape(8.dp), modifier = Modifier.size(34.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("OT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
                     Text("Pengumuman", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OceanTextPrimary)
                 }
                 Row {

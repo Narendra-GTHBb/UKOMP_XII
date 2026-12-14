@@ -91,6 +91,9 @@
                                     <span class="material-symbols-outlined text-lg" data-password-icon>visibility</span>
                                 </button>
                             </div>
+                            <div class="mt-2 text-right">
+                                <a href="{{ route('password.forgot') }}" class="text-xs font-bold text-primary hover:underline">Lupa password?</a>
+                            </div>
                         </div>
 
                         <label for="remember" class="flex cursor-pointer items-center gap-2 pt-1 text-xs text-on-surface-variant">

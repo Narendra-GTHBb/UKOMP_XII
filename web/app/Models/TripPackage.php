@@ -70,6 +70,14 @@ class TripPackage extends Model
         return $this->hasMany(TripRegistration::class);
     }
 
+    /**
+     * Galeri foto tambahan (di luar cover utama).
+     */
+    public function images(): HasMany
+    {
+        return $this->hasMany(TripImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function announcements(): HasMany
     {
         return $this->hasMany(TripAnnouncement::class);

@@ -218,23 +218,23 @@
                         <h2 class="text-lg font-extrabold text-slate-900">Data peserta</h2>
                     </div>
                 </div>
-                <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                    <div>
-                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Nama peserta</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->participant_name }}</p>
-                    </div>
-                    <div>
-                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Nomor identitas</p>
-                        <p class="mt-1 font-mono text-sm font-semibold text-slate-800">••••••••••••{{ substr($registration->nik ?? '0000', -4) }}</p>
-                    </div>
-                    <div>
-                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Nomor telepon peserta</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->phone }}</p>
-                    </div>
-                    <div>
-                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Kontak darurat</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->emergency_name }} · {{ $registration->emergency_phone }}</p>
-                    </div>
+                <div class="space-y-2">
+                    @foreach($registration->passengerList() as $index => $passenger)
+                        <div class="flex flex-col gap-1 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Peserta {{ $index + 1 }}{{ $passenger['is_lead'] ? ' (utama)' : '' }}</p>
+                                <p class="text-sm font-semibold text-slate-800">{{ $passenger['name'] }}</p>
+                            </div>
+                            <div class="text-xs text-slate-500 sm:text-right">
+                                <p class="font-mono">NIK ••••••••{{ substr($passenger['nik'], -4) }}</p>
+                                <p>{{ $passenger['phone'] }}</p>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3">
+                    <p class="text-[11px] font-bold uppercase tracking-wide text-amber-700">Kontak darurat</p>
+                    <p class="mt-1 text-sm font-semibold text-amber-900">{{ $registration->emergency_name }} · {{ $registration->emergency_phone }}</p>
                 </div>
             </section>
 

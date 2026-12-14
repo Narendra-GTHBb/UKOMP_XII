@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,12 +61,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.basecamp.app.BuildConfig
 import com.basecamp.app.ui.components.ErrorBox
 import com.basecamp.app.ui.components.Fmt
 import com.basecamp.app.ui.components.LoadingBox
+import com.basecamp.app.ui.components.PaymentCountdown
+import com.basecamp.app.ui.components.rememberRemainingSeconds
 import com.basecamp.app.ui.theme.OceanPrimary
 import com.basecamp.app.ui.theme.OceanSecondary
 import com.basecamp.app.ui.theme.OceanSurfaceContainer
@@ -75,6 +80,7 @@ import com.basecamp.app.ui.theme.OceanTextMuted
 import com.basecamp.app.ui.theme.OceanTextPrimary
 import com.basecamp.app.viewmodel.RegistrationViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class PaymentMethod(
     val value: String,
@@ -105,27 +111,70 @@ fun PaymentScreen(
     val detailState by viewModel.detail.collectAsStateWithLifecycle()
     var paymentResult by remember { mutableStateOf<String?>(null) }
     var polling by remember { mutableStateOf(false) }
+    var checkMessage by remember { mutableStateOf<String?>(null) }
     var selectedMethod by remember { mutableStateOf("qris") }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(registrationId) { viewModel.loadDetail(registrationId) }
 
     LaunchedEffect(paymentResult) {
-        if (paymentResult == "success" || paymentResult == "pending") {
+        if (paymentResult == "success" || paymentResult == "pending" || paymentResult == "close") {
             polling = true
-            repeat(20) {
+            checkMessage = null
+
+            // QRIS/GoPay kadang baru settle setelah pengguna kembali dari
+            // aplikasi e-wallet, jadi polling dibuat lebih panjang.
+            val attempts = if (paymentResult == "close") 5 else 60
+
+            repeat(attempts) {
                 delay(3000)
                 if (viewModel.syncPaymentStatus(registrationId) == "terdaftar") {
                     onPaid()
                     return@LaunchedEffect
                 }
             }
+
             polling = false
+            checkMessage = "Pembayaran belum terkonfirmasi. Tekan Cek Status Pembayaran untuk memeriksa ulang."
+        }
+    }
+
+    // Saat pengguna kembali dari aplikasi GoPay/e-wallet, cek status otomatis.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (paymentState.snapData != null) {
+            scope.launch {
+                if (viewModel.syncPaymentStatus(registrationId) == "terdaftar") {
+                    onPaid()
+                }
+            }
         }
     }
 
     val registration = detailState.registration
     val tripTitle = registration?.tripPackage?.title ?: "Paket Open Trip"
     val amount = registration?.amount ?: 0.0
+    val remainingSeconds = rememberRemainingSeconds(registration?.expiresAt)
+    val paymentExpired = registration?.status == "menunggu_bayar" &&
+        !registration?.expiresAt.isNullOrBlank() && remainingSeconds <= 0
+
+    fun syncPaymentStatus() {
+        if (polling) return
+
+        scope.launch {
+            polling = true
+            checkMessage = null
+
+            val status = viewModel.syncPaymentStatus(registrationId)
+
+            polling = false
+
+            if (status == "terdaftar") {
+                onPaid()
+            } else {
+                checkMessage = "Pembayaran belum terkonfirmasi. Jika sudah membayar, coba lagi beberapa saat."
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -139,10 +188,7 @@ fun PaymentScreen(
                 actions = {
                     if (paymentState.snapData != null) {
                         IconButton(
-                            onClick = {
-                                polling = true
-                                viewModel.checkPayment(registrationId) {}
-                            },
+                            onClick = { syncPaymentStatus() },
                         ) {
                             if (polling) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -159,14 +205,21 @@ fun PaymentScreen(
                 Surface(color = OceanSurfaceContainerLowest, shadowElevation = 10.dp) {
                     Button(
                         onClick = { viewModel.requestSnapToken(registrationId, selectedMethod) },
-                        enabled = !paymentState.loading,
+                        enabled = !paymentState.loading && !paymentExpired,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = OceanPrimary),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(52.dp),
                     ) {
                         Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (paymentState.loading) "Memproses..." else "Bayar ${Fmt.currency(amount)}", fontWeight = FontWeight.Bold)
+                        Text(
+                            when {
+                                paymentExpired -> "Waktu Pembayaran Habis"
+                                paymentState.loading -> "Memproses..."
+                                else -> "Bayar ${Fmt.currency(amount)}"
+                            },
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
@@ -188,6 +241,13 @@ fun PaymentScreen(
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp, bottom = 20.dp),
                 ) {
+                    PaymentCountdown(
+                        expiresAt = registration?.expiresAt,
+                        status = registration?.status ?: "menunggu_bayar",
+                        onExpired = { viewModel.loadDetail(registrationId) },
+                    )
+                    Spacer(Modifier.height(10.dp))
+
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Langkah 2 dari 2", style = MaterialTheme.typography.labelMedium, color = OceanSecondary, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -268,12 +328,50 @@ fun PaymentScreen(
                     }
                 }
 
-                else -> SnapWebView(
-                    snapToken = paymentState.snapData?.snapToken.orEmpty(),
-                    clientKey = BuildConfig.MIDTRANS_CLIENT_KEY,
-                    onResult = { paymentResult = it },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                else -> Column(modifier = Modifier.fillMaxSize()) {
+                    SnapWebView(
+                        snapToken = paymentState.snapData?.snapToken.orEmpty(),
+                        clientKey = BuildConfig.MIDTRANS_CLIENT_KEY,
+                        onResult = { paymentResult = it },
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    Surface(color = OceanSurfaceContainerLowest, shadowElevation = 8.dp) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            checkMessage?.let { message ->
+                                Text(
+                                    message,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OceanTextMuted,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                            }
+
+                            Button(
+                                onClick = { syncPaymentStatus() },
+                                enabled = !polling,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = OceanPrimary),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                            ) {
+                                if (polling) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                    )
+                                } else {
+                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (polling) "Memeriksa pembayaran..." else "Cek Status Pembayaran",
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -336,11 +434,21 @@ private fun SnapWebView(
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            WebView(context).apply {
+            val webView = WebView(context)
+            webView.apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                // Diperlukan Snap (beberapa metode bayar membuka jendela baru),
+                // tetapi akses ke berkas lokal tetap dimatikan.
                 settings.javaScriptCanOpenWindowsAutomatically = true
                 settings.setSupportMultipleWindows(true)
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                @Suppress("DEPRECATION")
+                settings.allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                settings.allowUniversalAccessFromFileURLs = false
+                settings.setGeolocationEnabled(false)
                 webViewClient = WebViewClient()
                 webChromeClient = object : WebChromeClient() {
                     override fun onCreateWindow(
@@ -354,6 +462,9 @@ private fun SnapWebView(
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.setGeolocationEnabled(false)
                             webViewClient = WebViewClient()
                         }
                         val dialog = Dialog(context, android.R.style.Theme_DeviceDefault_Light_NoActionBar).apply {
@@ -381,10 +492,20 @@ private fun SnapWebView(
                         return true
                     }
                 }
+                // Jembatan JS hanya menerima hasil dari halaman Midtrans. Status
+                // pembayaran tetap diverifikasi ulang ke server, jadi jembatan ini
+                // tidak bisa dipakai untuk memalsukan pelunasan.
                 addJavascriptInterface(
                     object {
                         @JavascriptInterface
-                        fun onResult(value: String) = onResult(value)
+                        fun onResult(value: String) {
+                            val host = webView.url
+                                ?.let { runCatching { android.net.Uri.parse(it).host }.getOrNull() }
+                            if (host != "app.sandbox.midtrans.com" && host != "app.midtrans.com") {
+                                return
+                            }
+                            onResult(value)
+                        }
                     },
                     "Android",
                 )

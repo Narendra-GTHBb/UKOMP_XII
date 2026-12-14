@@ -57,15 +57,7 @@
         </a>
     </section>
 
-    <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        @if($tripImage)
-            <img src="{{ $tripImage }}" alt="{{ $trip->title }}" class="h-64 w-full object-cover sm:h-[380px] lg:h-[440px]">
-        @else
-            <div class="flex h-64 items-center justify-center bg-sky-50 text-sky-200 sm:h-[380px] lg:h-[440px]">
-                <span class="material-symbols-outlined text-8xl">landscape</span>
-            </div>
-        @endif
-    </div>
+    <x-trip-gallery :trip="$trip" :trip-image="$tripImage" height-class="h-64 sm:h-[380px] lg:h-[440px]" />
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         <div class="space-y-5 lg:col-span-8">

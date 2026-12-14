@@ -64,14 +64,21 @@ cd apk
 ```
 
 Signing release dibaca dari `local.properties` (atau `-P`) dan tidak pernah
-di-commit:
+di-commit. Keystore proyek ini sudah tersedia di `apk/keystore/` (folder ini
+masuk `.gitignore`):
 
 ```properties
-opentrip.release.storeFile=C\:\\keys\\opentrip-release.jks
-opentrip.release.storePassword=...
-opentrip.release.keyAlias=...
-opentrip.release.keyPassword=...
+opentrip.release.storeFile=C\:\\laragon\\www\\opentrip_ukomp\\apk\\keystore\\tripwise-release.jks
+opentrip.release.storePassword=***
+opentrip.release.keyAlias=tripwise
+opentrip.release.keyPassword=***
 ```
+
+Alias: `tripwise` · PKCS12 · RSA 2048 · berlaku sampai 30 April 2054.
+Password tersimpan di `apk/keystore/CREDENTIALS.txt` — **jangan commit, dan
+simpan cadangan file `.jks` + password di tempat aman**. Kalau hilang, APK baru
+tidak bisa memperbarui APK yang sudah terpasang di perangkat (harus uninstall
+dulu).
 
 Tanpa empat nilai itu, build tetap berjalan tetapi menghasilkan
 `app-release-unsigned.apk` yang **tidak layak didistribusikan**. Untuk CI,
@@ -107,10 +114,18 @@ Sudah diuji:
 - Build release dengan URL HTTPS dan pemeriksaan manifest: `allowBackup=false`,
   `usesCleartextTraffic=false`.
 
+- Debug APK diuji di emulator lewat IPv4 LAN (`http://192.168.1.14:8765/api/`):
+  login password + OTP berhasil, katalog termuat, dan QR e-tiket tampil.
+- Build release bertanda tangan: `app-release.apk` lolos `apksigner verify`
+  (skema v2), sertifikat `CN=Tripwise` cocok dengan keystore, dan manifest
+  release `allowBackup=false` + `usesCleartextTraffic=false`.
+
 Belum diuji:
 
 - Instalasi di HP fisik dan koneksi ke IP LAN (butuh perangkat/jaringan nyata).
 - Login OTP/Google dan pembayaran Snap nyata (butuh akun dan kredensial sandbox
   yang valid; jangan mengirim webhook palsu ke server produksi).
-- Signing release nyata (keystore production tidak ada di repo; build saat ini
-  menghasilkan APK unsigned).
+- Instalasi APK release di perangkat (baru diverifikasi tanda tangan & manifest-nya).
+- **URL release masih placeholder** `https://domain-anda.example/api/`. Ganti
+  `opentrip.api.baseUrl.release` di `local.properties` dengan domain HTTPS nyata,
+  lalu build ulang sebelum APK dibagikan.
