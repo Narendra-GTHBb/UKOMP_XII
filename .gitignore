@@ -21,3 +21,7 @@ local.properties
 # === File IDE ===
 .idea/
 
+
+# === Bahan video demo (frames & kartu pembuka) ===
+demo/
+

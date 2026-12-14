@@ -45,7 +45,16 @@ php artisan serve --host=0.0.0.0 --port=8765
 Kebutuhan: PHP ≥ 8.2, Composer, Node.js ≥ 18, MySQL/MariaDB (Laragon).
 Sudah diuji di database kosong: `migrate --seed` menghasilkan 4 user (1 admin), 4 trip, 4 kategori.
 
-### Opsi C — Coba APK Android
+### Opsi C — Tonton video demo (±70 detik)
+
+🎬 **https://github.com/Narendra-GTHBb/UKOMP_XII/releases/download/v1.0.0/Tripwise_Demo.mp4**
+
+Alur yang direkam: katalog publik → detail trip → login admin → dashboard → pemesanan →
+laporan pendapatan → pengguna → log aktivitas → login peserta 2 langkah → trip saya →
+verifikasi e-tiket → e-tiket QR & pembayaran Midtrans di aplikasi Android.
+Video ini kumpulan tangkapan layar asli aplikasi, bukan animasi hasil AI.
+
+### Opsi D — Coba APK Android
 Unduh di tab **Releases** repo ini (`app-release.apk`, sudah ditandatangani), atau build sendiri:
 ```bash
 cd apk
