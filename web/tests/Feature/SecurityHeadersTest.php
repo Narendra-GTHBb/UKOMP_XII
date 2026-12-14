@@ -49,6 +49,9 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", $csp);
         $this->assertStringContainsString("form-action 'self'", $csp);
         $this->assertStringContainsString("object-src 'none'", $csp);
+        // Foto trip dari URL eksternal (Unsplash) harus diizinkan, kalau tidak
+        // gambar paket tidak muncul di halaman publik.
+        $this->assertMatchesRegularExpression('/img-src[^;]*https:/', $csp);
     }
 
     public function test_halaman_login_admin_mengirim_header_keamanan(): void

@@ -71,7 +71,9 @@ return [
             "'self'",
             'data:',
             'blob:',
-            'https://*.midtrans.com',
+            // Foto paket trip memakai URL https eksternal (mis. Unsplash) yang
+            // diisi admin lewat form.
+            'https:',
         ],
         'connect-src' => [
             "'self'",
